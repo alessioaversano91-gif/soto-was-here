@@ -255,3 +255,12 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 ## Titoli ripetuti numerati (23 novembre)
 - [x] Se in una città più punti hanno lo stesso titolo, il sito aggiunge «#1, #2…» (mappa, elenco, scheda). Numeri in ordine di inserimento nell'artifact: un punto nuovo prende il numero successivo e non sposta gli altri. I titoli salvati non cambiano
 - [x] Provato in locale a Marsiglia: sei «SOTO Was Here» numerati da #1 a #6, nessun errore
+
+## Check generale e correzioni (1 dicembre)
+- [x] Controllo sul sito pubblico (computer di Alessio): 4 città senza errori, 17 punti uguali all'artifact, 16 foto raggiungibili, favicon, caccia ai punti funzionante
+- [x] Scheda del punto: titolo e personaggi in alto (su telefono prima finivano sotto il bordo), foto intera senza tagli, tocco per ingrandirla (Esc o tocco per chiudere)
+- [x] Punti nello stesso posto (entro ~35 m) diventano un solo marcatore con il numero; nella scheda «Qui ci sono N punti» per passare dall'uno all'altro
+- [x] Momento della scoperta: avviso «Trovato!» (o «N punti trovati!») con il contatore, scintille; avviso dorato «Tutti i punti di … trovati!» a città completata
+- [x] Provato in locale su desktop e a misura di iPhone 13
+- [ ] Non visto su un telefono vero; l'avviso dorato di città completata non provato fino in fondo
+- Nota build: serve @babel/standalone 7 (con la 8 la pagina non parte)

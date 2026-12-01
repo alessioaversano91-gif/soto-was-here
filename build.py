@@ -5,6 +5,8 @@ Per caricare in fretta, la pagina non traduce piu il codice nel browser:
 - i blocchi di dati grandi vengono spostati in uno <script> a parte (non passano dal traduttore);
 - il JSX viene tradotto qui, una volta, con Babel (serve node con @babel/standalone:
   cartella indicata da SOTO_BABEL, altrimenti /home/claude/scratch-npm).
+  Serve @babel/standalone 7 (npm i @babel/standalone@7.26.4): la versione 8 produce
+  'import' di moduli e la pagina non parte.
 Se node o Babel mancano, si ricade sulla pagina che traduce nel browser."""
 import json, os, re, subprocess, sys
 from pathlib import Path

@@ -2497,6 +2497,15 @@ const SOTO_CSS = `@import url('https://fonts.googleapis.com/css2?family=Fira+San
 .soto-nav::-webkit-scrollbar{display:none}
 .soto-beam{position:absolute;left:50%;bottom:2px;width:30px;height:170px;margin-left:-15px;background:linear-gradient(to top,currentColor 0%,transparent 88%);opacity:.5;filter:blur(4px);border-radius:15px 15px 0 0;pointer-events:none;z-index:-1;mix-blend-mode:screen;animation:soto-beam 2.6s ease-in-out infinite alternate}
 @keyframes soto-beam{from{opacity:.28}to{opacity:.62}}
+.soto-found{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);width:max-content;z-index:6;pointer-events:none;display:flex;align-items:center;gap:12px;padding:10px 18px 10px 10px;background:#110e19;border:2px solid #a374f0;border-radius:12px;box-shadow:4px 4px 0 #000,0 0 32px rgba(163,116,240,.55);animation:soto-found-in .45s cubic-bezier(.2,1.4,.4,1) both;max-width:min(440px,calc(100% - 24px));box-sizing:border-box}
+.soto-found.all{border-color:#f6c445;box-shadow:4px 4px 0 #000,0 0 40px rgba(246,196,69,.6)}
+@keyframes soto-found-in{from{opacity:0;transform:translate(-50%,14px) scale(.85)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+.soto-spark{position:absolute;width:6px;height:6px;pointer-events:none;animation:soto-spark .9s ease-out forwards}
+@keyframes soto-spark{from{opacity:1;transform:translate(0,0)}to{opacity:0;transform:translate(var(--dx),var(--dy))}}
+.soto-pop{animation:soto-pop .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes soto-pop{0%{transform:scale(.3)}100%{transform:scale(1)}}
+.soto-lb{position:fixed;inset:0;z-index:50;background:rgba(5,4,9,.94);display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
+@media (prefers-reduced-motion: reduce){.soto-found,.soto-spark,.soto-pop{animation:none}}
 .soto-ring{position:relative}
 .soto-ring::after{content:'';position:absolute;inset:-5px -15px;border:2px solid currentColor;border-radius:50%;animation:soto-ring 2.4s steps(10) infinite}
 .soto-root button:focus-visible{outline:2px solid #c4a3ff;outline-offset:2px}
@@ -2517,8 +2526,8 @@ const CREW_BASE = [
   { id: 'soto', name: 'SOTO', color: '#a374f0', brand: true, face: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'%3E%3Crect width='96' height='96' fill='%230b0a0f'/%3E%3Crect x='3' y='3' width='90' height='90' rx='10' fill='none' stroke='%23a374f0' stroke-width='2' stroke-dasharray='5 4'/%3E%3Ctext x='48' y='50' text-anchor='middle' font-family='Arial Black,Arial,Helvetica,sans-serif' font-weight='900' font-size='27' fill='%23f1eff5'%3ESOTO%3C/text%3E%3Crect x='17' y='58' width='62' height='17' rx='8.5' fill='%23f1eff5'/%3E%3Crect x='19' y='60' width='62' height='17' rx='8.5' fill='%23000' opacity='0'/%3E%3Ctext x='48' y='70.5' text-anchor='middle' font-family='Arial,Helvetica,sans-serif' font-weight='700' font-size='10.5' letter-spacing='0.6' fill='%230b0a0f'%3EWAS HERE%3C/text%3E%3C/svg%3E" }
 ];
 const STR = {
-  it: { tagline: 'La mappa dei luoghi dove è passata SOTO.', choose: 'SELEZIONA STAGE', crew: 'LA CREW', europe: 'Europa', explore: 'Esplora', editor: 'Editor', all: 'Tutti', empty: 'Nessun punto pubblicato in questa città.', hunt: 'I punti sono nascosti: zooma sulla mappa per scoprirli.', resetHunt: 'Ricomincia la caccia', resetAsk: 'Nascondere di nuovo tutti i punti trovati, in tutte le città?', resetYes: 'Sì, ricomincia', resetNo: 'Annulla', huntMore: (n) => (n === 1 ? 'Ne manca ancora 1: continua a cercare.' : `Ne mancano ancora ${n}: continua a cercare.`), foundOf: (a, b) => (b ? `${a} di ${b} ${b === 1 ? 'punto trovato' : 'punti trovati'}` : 'Nessun punto'), clickToAdd: 'Clicca su un punto del diorama per aggiungere un elemento.', zoomHint: 'Zooma o doppio clic per scoprire i luoghi · Spazio + trascina per spostarti', zoomHintTouch: 'Trascina per spostarti · due dita per ruotare e zoomare', textLang: 'Testi in', moveHint: 'Clicca altrove sul diorama per spostare il punto.', who: 'Chi (anche più di uno)', title: 'Titolo', date: 'Data', text: 'Racconto', upload: 'Carica foto', change: 'Cambia foto', draft: 'BOZZA', pub: 'Pubblicato', save: 'Salva', saving: 'Salvo…', cancel: 'Annulla', edit: 'Modifica', del: 'Elimina', confirmDel: 'Eliminare questo punto?', needPos: 'Posiziona il punto cliccando sul diorama.', needTitle: 'Inserisci almeno un titolo.', creating: 'Nuovo punto', editing: 'Modifica punto', hide: 'Riduci', show: 'Apri', one: 'punto', many: 'punti', saveErr: 'Salvataggio non riuscito: ', login: 'Accesso Editor', loginSub: 'Solo la crew può aggiungere o modificare i punti.', email: 'Email', password: 'Password', enter: 'Entra', logout: 'Esci', loginErr: 'Credenziali non valide.', data: 'Dati', exportT: 'Esporta JSON', importT: 'Importa JSON', exportSub: 'Copia questo testo per salvare i punti.', importSub: 'Incolla qui un JSON esportato. Sostituisce i punti attuali.', copy: 'Copia', copied: 'Copiato', download: 'Scarica', doImport: 'Importa', close: 'Chiudi', badJson: 'JSON non valido.', loadingPts: 'Carico i punti…' },
-  en: { tagline: 'A map of the places SOTO has been.', choose: 'SELECT STAGE', crew: 'THE CREW', europe: 'Europe', explore: 'Explore', editor: 'Editor', all: 'All', empty: 'No published points in this city yet.', hunt: 'The points are hidden: zoom in on the map to find them.', resetHunt: 'Restart the hunt', resetAsk: 'Hide all the points you found again, in every city?', resetYes: 'Yes, restart', resetNo: 'Cancel', huntMore: (n) => (n === 1 ? '1 more to find: keep looking.' : `${n} more to find: keep looking.`), foundOf: (a, b) => (b ? `${a} of ${b} ${b === 1 ? 'point found' : 'points found'}` : 'No points'), clickToAdd: 'Click anywhere on the diorama to add an entry.', zoomHint: 'Zoom or double-click to discover places · Space + drag to pan', zoomHintTouch: 'Drag to pan · two fingers to rotate and zoom', textLang: 'Texts in', moveHint: 'Click elsewhere on the diorama to move the point.', who: 'Who (one or more)', title: 'Title', date: 'Date', text: 'Story', upload: 'Upload photo', change: 'Change photo', draft: 'DRAFT', pub: 'Published', save: 'Save', saving: 'Saving…', cancel: 'Cancel', edit: 'Edit', del: 'Delete', confirmDel: 'Delete this point?', needPos: 'Place the point by clicking the diorama.', needTitle: 'Add at least one title.', creating: 'New point', editing: 'Edit point', hide: 'Collapse', show: 'Open', one: 'point', many: 'points', saveErr: 'Save failed: ', login: 'Editor login', loginSub: 'Only the crew can add or edit points.', email: 'Email', password: 'Password', enter: 'Sign in', logout: 'Sign out', loginErr: 'Invalid credentials.', data: 'Data', exportT: 'Export JSON', importT: 'Import JSON', exportSub: 'Copy this text to back up the points.', importSub: 'Paste an exported JSON here. It replaces the current points.', copy: 'Copy', copied: 'Copied', download: 'Download', doImport: 'Import', close: 'Close', badJson: 'Invalid JSON.', loadingPts: 'Loading points…' }
+  it: { tagline: 'La mappa dei luoghi dove è passata SOTO.', choose: 'SELEZIONA STAGE', crew: 'LA CREW', europe: 'Europa', explore: 'Esplora', editor: 'Editor', all: 'Tutti', empty: 'Nessun punto pubblicato in questa città.', hunt: 'I punti sono nascosti: zooma sulla mappa per scoprirli.', resetHunt: 'Ricomincia la caccia', gotIt: 'Trovato!', gotN: (n) => `${n} punti trovati!`, allFound: (c) => `Tutti i punti di ${c} trovati!`, here: (n) => `Qui ci sono ${n} punti:`, resetAsk: 'Nascondere di nuovo tutti i punti trovati, in tutte le città?', resetYes: 'Sì, ricomincia', resetNo: 'Annulla', huntMore: (n) => (n === 1 ? 'Ne manca ancora 1: continua a cercare.' : `Ne mancano ancora ${n}: continua a cercare.`), foundOf: (a, b) => (b ? `${a} di ${b} ${b === 1 ? 'punto trovato' : 'punti trovati'}` : 'Nessun punto'), clickToAdd: 'Clicca su un punto del diorama per aggiungere un elemento.', zoomHint: 'Zooma o doppio clic per scoprire i luoghi · Spazio + trascina per spostarti', zoomHintTouch: 'Trascina per spostarti · due dita per ruotare e zoomare', textLang: 'Testi in', moveHint: 'Clicca altrove sul diorama per spostare il punto.', who: 'Chi (anche più di uno)', title: 'Titolo', date: 'Data', text: 'Racconto', upload: 'Carica foto', change: 'Cambia foto', draft: 'BOZZA', pub: 'Pubblicato', save: 'Salva', saving: 'Salvo…', cancel: 'Annulla', edit: 'Modifica', del: 'Elimina', confirmDel: 'Eliminare questo punto?', needPos: 'Posiziona il punto cliccando sul diorama.', needTitle: 'Inserisci almeno un titolo.', creating: 'Nuovo punto', editing: 'Modifica punto', hide: 'Riduci', show: 'Apri', one: 'punto', many: 'punti', saveErr: 'Salvataggio non riuscito: ', login: 'Accesso Editor', loginSub: 'Solo la crew può aggiungere o modificare i punti.', email: 'Email', password: 'Password', enter: 'Entra', logout: 'Esci', loginErr: 'Credenziali non valide.', data: 'Dati', exportT: 'Esporta JSON', importT: 'Importa JSON', exportSub: 'Copia questo testo per salvare i punti.', importSub: 'Incolla qui un JSON esportato. Sostituisce i punti attuali.', copy: 'Copia', copied: 'Copiato', download: 'Scarica', doImport: 'Importa', close: 'Chiudi', badJson: 'JSON non valido.', loadingPts: 'Carico i punti…' },
+  en: { tagline: 'A map of the places SOTO has been.', choose: 'SELECT STAGE', crew: 'THE CREW', europe: 'Europe', explore: 'Explore', editor: 'Editor', all: 'All', empty: 'No published points in this city yet.', hunt: 'The points are hidden: zoom in on the map to find them.', resetHunt: 'Restart the hunt', gotIt: 'Found it!', gotN: (n) => `${n} points found!`, allFound: (c) => `All points in ${c} found!`, here: (n) => `${n} points right here:`, resetAsk: 'Hide all the points you found again, in every city?', resetYes: 'Yes, restart', resetNo: 'Cancel', huntMore: (n) => (n === 1 ? '1 more to find: keep looking.' : `${n} more to find: keep looking.`), foundOf: (a, b) => (b ? `${a} of ${b} ${b === 1 ? 'point found' : 'points found'}` : 'No points'), clickToAdd: 'Click anywhere on the diorama to add an entry.', zoomHint: 'Zoom or double-click to discover places · Space + drag to pan', zoomHintTouch: 'Drag to pan · two fingers to rotate and zoom', textLang: 'Texts in', moveHint: 'Click elsewhere on the diorama to move the point.', who: 'Who (one or more)', title: 'Title', date: 'Date', text: 'Story', upload: 'Upload photo', change: 'Change photo', draft: 'DRAFT', pub: 'Published', save: 'Save', saving: 'Saving…', cancel: 'Cancel', edit: 'Edit', del: 'Delete', confirmDel: 'Delete this point?', needPos: 'Place the point by clicking the diorama.', needTitle: 'Add at least one title.', creating: 'New point', editing: 'Edit point', hide: 'Collapse', show: 'Open', one: 'point', many: 'points', saveErr: 'Save failed: ', login: 'Editor login', loginSub: 'Only the crew can add or edit points.', email: 'Email', password: 'Password', enter: 'Sign in', logout: 'Sign out', loginErr: 'Invalid credentials.', data: 'Data', exportT: 'Export JSON', importT: 'Import JSON', exportSub: 'Copy this text to back up the points.', importSub: 'Paste an exported JSON here. It replaces the current points.', copy: 'Copy', copied: 'Copied', download: 'Download', doImport: 'Import', close: 'Close', badJson: 'Invalid JSON.', loadingPts: 'Loading points…' }
 };
 const LOAD = {
   it: { osm: 'Scarico strade ed edifici da OpenStreetMap…', build: 'Disegno la pianta della città…', terrain: 'Aggiungo colline e altimetria…', sub: 'Solo al primo accesso, poi la città resta salvata.', fb: 'Dati reali non raggiungibili: versione stilizzata.' },
@@ -2563,7 +2572,14 @@ class SotoWasHere extends React.Component {
     if (!(window.THREE && window.SotoEngine && this.cityRef.current)) { this.bt = setTimeout(() => this.boot(), 100); return; }
     this.eng = new window.SotoEngine(this.rootRef.current, this.cityRef.current, this.euroRef.current, this.engOpts());
     // Caccia ai punti: un punto si vede solo zoomando vicino e torna invisibile allontanandosi; una volta scoperto entra nell'elenco.
-    this.eng.onFound = (id) => { if (!id || (this.foundNow || (this.foundNow = new Set(this.state.found))).has(id)) return; this.foundNow.add(id); this.setState((x) => { const f = x.found.concat([id]); safeSet('soto-found:v1', f); return { found: f }; }); };
+    this.eng.onFound = (ids) => {
+      const fn = this.foundNow || (this.foundNow = new Set(this.state.found)), nw = String(ids || '').split(',').filter((id) => id && !fn.has(id));
+      if (!nw.length) return; nw.forEach((id) => fn.add(id));
+      this.setState((x) => { const f = x.found.concat(nw); safeSet('soto-found:v1', f); return { found: f }; });
+      // avviso «Trovato!»: i punti scoperti insieme (es. un gruppo) diventano un solo avviso
+      this.fresh = (this.fresh || []).concat(nw); clearTimeout(this.freshT);
+      this.freshT = setTimeout(() => { const got = this.fresh; this.fresh = []; clearTimeout(this.toastT); this.setState({ toast: { ids: got, k: Date.now() } }); this.toastT = setTimeout(() => this.setState({ toast: null }), 3600); }, 250);
+    };
     this.eng.onPick = (x, z, sx, sy) => this.onPick(x, z, sx, sy);
     this.eng.onStatus = (cityStatus) => this.setState({ cityStatus });
     this.syncEng();
@@ -2579,6 +2595,8 @@ class SotoWasHere extends React.Component {
     if (['view', 'city', 'lang'].some((k) => ps[k] !== s[k])) safeSet(UIKEY, { view: s.view, city: s.city, lang: s.lang });
     if (ps.view !== s.view || ps.city !== s.city || ps.sel !== s.sel || ps.draft !== s.draft) this.syncEng();
     if (this.eng && pp.options !== this.props.options) this.eng.setOptions(this.engOpts());
+    // Esc chiude la foto ingrandita
+    if (s.zoomPh && !ps.zoomPh) { this.onEsc = (e) => { if (e.key === 'Escape') this.setState({ zoomPh: null }); }; window.addEventListener('keydown', this.onEsc); } else if (!s.zoomPh && ps.zoomPh && this.onEsc) window.removeEventListener('keydown', this.onEsc);
   }
   canEdit() { return !this.api.auth || !!this.state.user; }
   cityReady() { const e = this.eng; return e && e.readyId === this.state.city && e.city ? e.city : null; }
@@ -2607,7 +2625,7 @@ class SotoWasHere extends React.Component {
   setHd(v) { this.setState({ hd: v }); if (this.eng) this.eng.setOptions({ pixel: v ? 1 : (this.props.options || {}).pixelSize ?? 2 }); }
   isNarrow() { const el = this.rootRef.current; return (el ? el.clientWidth : typeof innerWidth === 'undefined' ? 1200 : innerWidth) <= 860; }
   // Ricomincia la caccia: dimentica i punti trovati in tutte le citta (sono salvati solo nel browser di chi visita).
-  resetHunt() { this.foundNow = new Set(); safeSet('soto-found:v1', []); this.setState({ found: [], sel: null, askReset: false }); }
+  resetHunt() { this.foundNow = new Set(); safeSet('soto-found:v1', []); this.setState({ found: [], sel: null, askReset: false, toast: null }); }
   select(p) { const w = this.pos(p); this.setState({ sel: p.id }); if (this.eng) this.eng.flyTo(w.x, w.z, 11); }
   edit(p) { const w = this.pos(p); this.setState((s) => ({ draft: { id: p.id, city: p.city, member: memIds(p)[0], members: memIds(p).slice(), titleIt: p.title.it || '', titleEn: p.title.en || '', textIt: p.text.it || '', textEn: p.text.en || '', date: p.date, photo: p.photo, photoFile: null, status: p.status, x: w.x, z: w.z, lat: p.lat, lon: p.lon }, pop: null, draftLang: s.lang })); if (this.eng) this.eng.flyTo(w.x, w.z, 16); }
   setDraft(patch) { this.setState((s) => ({ draft: { ...s.draft, ...patch } })); }
@@ -2669,6 +2687,7 @@ class SotoWasHere extends React.Component {
     const pubIn = (cid) => s.points.filter((p) => p.city === cid && p.status === 'published');
     const isCity = s.view === 'city', isEditor = isCity && s.mode === 'editor';
     const inCity = s.points.filter((p) => p.city === s.city).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const groups = {}; { const gm = (a, b) => Math.hypot((a.lat - b.lat) * 111320, (a.lon - b.lon) * 111320 * Math.cos((a.lat * Math.PI) / 180)); const pub = isEditor ? inCity : inCity.filter((p) => p.status === 'published'); const done = new Set(); pub.slice().sort((a, b) => (a.id < b.id ? -1 : 1)).forEach((p) => { if (done.has(p.id) || p.lat == null) return; const g = pub.filter((q) => !done.has(q.id) && q.lat != null && gm(p, q) < 35); g.forEach((q) => { done.add(q.id); groups[q.id] = g; }); }); }
     const visible = isEditor ? inCity : inCity.filter((p) => p.status === 'published' && (!s.filter || memIds(p).indexOf(s.filter) >= 0));
     const shown = isEditor ? visible : visible.filter((p) => s.found.indexOf(p.id) >= 0 || s.sel === p.id), nFound = pubIn(s.city).filter((p) => s.found.indexOf(p.id) >= 0).length;
     const d = s.draft, C = this.cityReady();
@@ -2759,14 +2778,18 @@ class SotoWasHere extends React.Component {
                 </div>
               </div>
             ))}
-            {C && visible.filter((p) => !(d && d.id === p.id)).map((p) => {
-              const ms = mems(p), m = ms[0], w = this.pos(p), dr = p.status === 'draft';
+            {C && visible.filter((p) => !(d && d.id === p.id) && (isEditor || !groups[p.id] || groups[p.id].filter((q) => visible.indexOf(q) >= 0)[0] === p)).map((p) => {
+              const grp = isEditor ? [p] : (groups[p.id] || [p]).filter((q) => visible.indexOf(q) >= 0), gs = grp.length > 1 && grp.some((q) => q.id === s.sel) ? grp.find((q) => q.id === s.sel) : p;
+              const ms = isEditor || grp.length < 2 ? mems(p) : CREW.filter((m) => grp.some((q) => memIds(q).indexOf(m.id) >= 0)), m = ms[0], w = this.pos(p), dr = p.status === 'draft', fresh = s.toast && grp.some((q) => s.toast.ids.indexOf(q.id) >= 0);
               return (
-                <div key={p.id} data-wx={w.x} data-wz={w.z} data-bob="1" data-pid={p.id} data-hide={!isEditor && s.sel !== p.id ? '1' : undefined} style={st('position:absolute;left:0;top:0;visibility:hidden')}>
-                  <button className="soto-mk" onClick={() => (isEditor ? this.edit(p) : this.select(p))} title={ttl(p)} style={st(`position:absolute;left:0;bottom:0;transform:translateX(-50%) scale(${s.sel === p.id ? 1.25 : 1});transform-origin:bottom center;display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:0;cursor:pointer;pointer-events:auto;opacity:${dr ? 0.7 : 1}`)}>
+                <div key={p.id} data-wx={w.x} data-wz={w.z} data-bob="1" data-pid={grp.map((q) => q.id).join(',')} data-hide={!isEditor && !grp.some((q) => q.id === s.sel) ? '1' : undefined} style={st('position:absolute;left:0;top:0;visibility:hidden')}>
+                  <button className={'soto-mk' + (fresh ? ' soto-pop' : '')} onClick={() => (isEditor ? this.edit(p) : this.select(gs))} title={grp.length > 1 ? grp.map(ttl).join(' · ') : ttl(p)} style={st(`position:absolute;left:0;bottom:0;transform:translateX(-50%) scale(${grp.some((q) => q.id === s.sel) ? 1.25 : 1});transform-origin:bottom center;display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:0;cursor:pointer;pointer-events:auto;opacity:${dr ? 0.7 : 1}`)}>
                     {dr && <span style={st('font-family:Silkscreen,monospace;font-size:10px;background:#0b0a0f;color:#f1eff5;border:1px dashed #a374f0;border-radius:4px;padding:1px 5px;margin-bottom:3px')}>{S.draft}</span>}
                     <span className="soto-beam" style={st(`color:${m.color}`)}></span>
-                    {faceRow(ms, 44, 9, (q) => `3px solid ${q.color}`, `box-shadow:3px 3px 0 #000,0 0 16px ${m.color}`)}
+                    <span style={st('position:relative')}>
+                      {faceRow(ms, 44, 9, (q) => `3px solid ${q.color}`, `box-shadow:3px 3px 0 #000,0 0 16px ${m.color}`)}
+                      {grp.length > 1 && <span style={st('position:absolute;top:-9px;right:-11px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#f6c445;color:#0b0a0f;border:2px solid #0b0a0f;font:700 12px/18px Silkscreen,monospace;text-align:center;box-sizing:border-box;z-index:20')}>{grp.length}</span>}
+                    </span>
                     <span style={st(`width:3px;height:16px;background:${m.color};box-shadow:0 0 8px ${m.color}`)}></span>
                     <span className="soto-ring" style={st(`width:10px;height:5px;border-radius:50%;background:rgba(0,0,0,0.55);color:${m.color}`)}></span>
                   </button>
@@ -2887,15 +2910,7 @@ class SotoWasHere extends React.Component {
               const nb = 'width:36px;height:36px;border-radius:9px;border:1px solid #2e2347;background:none;color:#f1eff5;font-size:18px;cursor:pointer';
               return (
                 <article key={selP.id} className="soto-card" style={st((narrow ? 'position:absolute;left:12px;right:12px;bottom:12px;max-height:56%;z-index:3;' : 'position:absolute;top:72px;right:clamp(72px,7vw,96px);width:min(380px, calc(100% - 24px));max-height:calc(100% - 96px);') + 'overflow:auto;background:rgba(17,14,25,0.96);border:1px solid #2e2347;border-radius:16px;box-shadow:0 20px 40px rgba(0,0,0,0.45)')}>
-                  {selP.photo ? (
-                    <div style={st(`margin:12px 12px 0;padding:5px;background:#0b0a0f;border:3px solid ${m.color};box-shadow:4px 4px 0 #000`)}>
-                      <img src={selP.photo} alt="" style={st('display:block;width:100%;aspect-ratio:4/3;object-fit:cover')} />
-                    </div>
-                  ) : (
-                    <div style={st(`height:12px;background:repeating-linear-gradient(90deg, ${m.color} 0 8px, #0b0a0f 8px 16px);opacity:0.7`)}></div>
-                  )}
-                  <div style={st('padding:14px 18px 20px;display:flex;flex-direction:column;gap:10px')}>
-                    <div style={st('font-family:Silkscreen,monospace;font-size:11px;color:#a374f0;letter-spacing:0.04em;line-height:1.5')}>STAGE {cN} · {city.name[L].toUpperCase()}{selP.lat != null && selP.lon != null ? ` · ${Math.abs(selP.lat).toFixed(4)}°${selP.lat >= 0 ? 'N' : 'S'} ${Math.abs(selP.lon).toFixed(4)}°${selP.lon >= 0 ? 'E' : 'W'}` : ''}</div>
+                  <div style={st('padding:14px 18px 12px;display:flex;flex-direction:column;gap:10px')}>
                     <div style={st('display:flex;align-items:center;gap:10px')}>
                       {faceSet(ms, 40, 8, 2)}
                       <div style={st('display:flex;flex-direction:column;gap:2px;flex:1;min-width:0')}>
@@ -2906,12 +2921,51 @@ class SotoWasHere extends React.Component {
                       {shown.length > 1 && <button onClick={() => go(1)} aria-label={L === 'it' ? 'Punto successivo' : 'Next point'} style={st(nb)}>›</button>}
                       <button onClick={() => this.setState({ sel: null })} aria-label={S.close} style={st(nb)}>×</button>
                     </div>
-                    <h2 style={st("margin:4px 0 0;font-family:'Titan One',sans-serif;font-weight:400;font-size:26px;line-height:1.1;text-wrap:pretty")}>{ttl(selP)}</h2>
+                    <h2 style={st("margin:0;font-family:'Titan One',sans-serif;font-weight:400;font-size:24px;line-height:1.1;text-wrap:pretty")}>{ttl(selP)}</h2>
+                  </div>
+                  {selP.photo ? (
+                    <button onClick={() => this.setState({ zoomPh: selP.photo })} aria-label={L === 'it' ? 'Ingrandisci la foto' : 'Enlarge photo'} style={st(`display:block;margin:0 12px;padding:5px;background:#0b0a0f;border:3px solid ${m.color};box-shadow:4px 4px 0 #000;cursor:zoom-in;width:calc(100% - 24px);box-sizing:border-box`)}>
+                      <img src={selP.photo} alt="" style={st(`display:block;width:100%;height:auto;max-height:${narrow ? '30vh' : '46vh'};object-fit:contain;margin:0 auto`)} />
+                    </button>
+                  ) : (
+                    <div style={st(`height:8px;margin:0 12px;background:repeating-linear-gradient(90deg, ${m.color} 0 8px, #0b0a0f 8px 16px);opacity:0.7`)}></div>
+                  )}
+                  <div style={st('padding:12px 18px 18px;display:flex;flex-direction:column;gap:10px')}>
+                    {(groups[selP.id] || []).length > 1 && !isEditor && (
+                      <div style={st('display:flex;flex-wrap:wrap;gap:6px;align-items:center')}>
+                        <span style={st('font-size:12px;color:#9a96a6;width:100%')}>{S.here(groups[selP.id].length)}</span>
+                        {groups[selP.id].map((q) => <button key={q.id} onClick={() => this.select(q)} aria-pressed={q.id === selP.id} style={st(`height:30px;padding:0 10px;border-radius:8px;font-size:13px;cursor:pointer;border:1px solid ${q.id === selP.id ? '#a374f0' : '#2e2347'};background:${q.id === selP.id ? '#2a1d4a' : 'transparent'};color:#f1eff5`)}>{ttl(q)}</button>)}
+                      </div>
+                    )}
+                    <div style={st('font-family:Silkscreen,monospace;font-size:11px;color:#a374f0;letter-spacing:0.04em;line-height:1.5')}>STAGE {cN} · {city.name[L].toUpperCase()}{selP.lat != null && selP.lon != null ? ` · ${Math.abs(selP.lat).toFixed(4)}°${selP.lat >= 0 ? 'N' : 'S'} ${Math.abs(selP.lon).toFixed(4)}°${selP.lon >= 0 ? 'E' : 'W'}` : ''}</div>
                     <p style={st('margin:0;font-size:15px;line-height:1.55;color:#d6d2de;white-space:pre-wrap;text-wrap:pretty')}>{(selP.text && (selP.text[L] || selP.text.it || selP.text.en)) || ''}</p>
                   </div>
                 </article>
               );
             })()}
+
+            {s.toast && !isEditor && (() => {
+              const got = s.toast.ids.map((id) => s.points.find((q) => q.id === id)).filter(Boolean), tot = pubIn(s.city).length, all = tot > 0 && nFound >= tot, q0 = got[0];
+              if (!q0) return null; const ms = mems(q0);
+              return (
+                <div key={s.toast.k} className={'soto-found' + (all ? ' all' : '')} role="status">
+                  {Array.from({ length: all ? 18 : 10 }, (_, i) => { const a = (i / (all ? 18 : 10)) * Math.PI * 2, r = all ? 90 : 60; return <span key={i} className="soto-spark" style={st(`left:30px;top:28px;background:${i % 3 ? (all ? '#f6c445' : '#a374f0') : '#f1eff5'};--dx:${Math.round(Math.cos(a) * r)}px;--dy:${Math.round(Math.sin(a) * r * 0.7)}px;animation-delay:${(i % 4) * 40}ms`)}></span>; })}
+                  {faceSet(ms, 40, 8, 2)}
+                  <span style={st('display:flex;flex-direction:column;gap:2px;min-width:0')}>
+                    <span style={st(`font-family:Silkscreen,monospace;font-size:11px;letter-spacing:.04em;color:${all ? '#f6c445' : '#a374f0'}`)}>{all ? S.allFound(city.name[L]) : got.length > 1 ? S.gotN(got.length) : S.gotIt}</span>
+                    <span style={st("font-family:'Titan One',sans-serif;font-size:17px;line-height:1.15;color:#f1eff5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap")}>{got.length > 1 ? got.map(ttl).join(' · ') : ttl(q0)}</span>
+                    <span style={st('font-size:12px;color:#9a96a6')}>{S.foundOf(nFound, tot)}</span>
+                  </span>
+                </div>
+              );
+            })()}
+
+            {s.zoomPh && (
+              <div className="soto-lb" role="dialog" aria-modal="true" aria-label={L === 'it' ? 'Foto' : 'Photo'} onClick={() => this.setState({ zoomPh: null })}>
+                <img src={s.zoomPh} alt="" style={st('max-width:100%;max-height:100%;object-fit:contain;border:3px solid #a374f0;box-shadow:6px 6px 0 #000')} />
+                <button onClick={() => this.setState({ zoomPh: null })} aria-label={S.close} style={st('position:absolute;top:14px;right:14px;width:44px;height:44px;border-radius:10px;border:1px solid #2e2347;background:#110e19;color:#f1eff5;font-size:22px;cursor:pointer')}>×</button>
+              </div>
+            )}
 
             {isEditor && d && (
               <article style={st(`position:absolute;left:${pp.left}px;top:${pp.top}px;width:min(340px, calc(100% - 24px));max-height:${pp.maxH};overflow-y:auto;overflow-x:hidden;z-index:2;background:rgba(17,14,25,0.97);border:1px solid #5b3fb0;border-radius:16px;box-shadow:0 24px 48px rgba(0,0,0,0.55);display:flex;flex-direction:column`)}>

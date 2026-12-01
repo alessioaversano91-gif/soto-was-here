@@ -6317,6 +6317,15 @@ const SOTO_CSS = `@import url('https://fonts.googleapis.com/css2?family=Fira+San
 .soto-nav::-webkit-scrollbar{display:none}
 .soto-beam{position:absolute;left:50%;bottom:2px;width:30px;height:170px;margin-left:-15px;background:linear-gradient(to top,currentColor 0%,transparent 88%);opacity:.5;filter:blur(4px);border-radius:15px 15px 0 0;pointer-events:none;z-index:-1;mix-blend-mode:screen;animation:soto-beam 2.6s ease-in-out infinite alternate}
 @keyframes soto-beam{from{opacity:.28}to{opacity:.62}}
+.soto-found{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);width:max-content;z-index:6;pointer-events:none;display:flex;align-items:center;gap:12px;padding:10px 18px 10px 10px;background:#110e19;border:2px solid #a374f0;border-radius:12px;box-shadow:4px 4px 0 #000,0 0 32px rgba(163,116,240,.55);animation:soto-found-in .45s cubic-bezier(.2,1.4,.4,1) both;max-width:min(440px,calc(100% - 24px));box-sizing:border-box}
+.soto-found.all{border-color:#f6c445;box-shadow:4px 4px 0 #000,0 0 40px rgba(246,196,69,.6)}
+@keyframes soto-found-in{from{opacity:0;transform:translate(-50%,14px) scale(.85)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+.soto-spark{position:absolute;width:6px;height:6px;pointer-events:none;animation:soto-spark .9s ease-out forwards}
+@keyframes soto-spark{from{opacity:1;transform:translate(0,0)}to{opacity:0;transform:translate(var(--dx),var(--dy))}}
+.soto-pop{animation:soto-pop .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes soto-pop{0%{transform:scale(.3)}100%{transform:scale(1)}}
+.soto-lb{position:fixed;inset:0;z-index:50;background:rgba(5,4,9,.94);display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
+@media (prefers-reduced-motion: reduce){.soto-found,.soto-spark,.soto-pop{animation:none}}
 .soto-ring{position:relative}
 .soto-ring::after{content:'';position:absolute;inset:-5px -15px;border:2px solid currentColor;border-radius:50%;animation:soto-ring 2.4s steps(10) infinite}
 .soto-root button:focus-visible{outline:2px solid #c4a3ff;outline-offset:2px}
@@ -6415,6 +6424,10 @@ const STR = {
     empty: 'Nessun punto pubblicato in questa città.',
     hunt: 'I punti sono nascosti: zooma sulla mappa per scoprirli.',
     resetHunt: 'Ricomincia la caccia',
+    gotIt: 'Trovato!',
+    gotN: n => `${n} punti trovati!`,
+    allFound: c => `Tutti i punti di ${c} trovati!`,
+    here: n => `Qui ci sono ${n} punti:`,
     resetAsk: 'Nascondere di nuovo tutti i punti trovati, in tutte le città?',
     resetYes: 'Sì, ricomincia',
     resetNo: 'Annulla',
@@ -6479,6 +6492,10 @@ const STR = {
     empty: 'No published points in this city yet.',
     hunt: 'The points are hidden: zoom in on the map to find them.',
     resetHunt: 'Restart the hunt',
+    gotIt: 'Found it!',
+    gotN: n => `${n} points found!`,
+    allFound: c => `All points in ${c} found!`,
+    here: n => `${n} points right here:`,
     resetAsk: 'Hide all the points you found again, in every city?',
     resetYes: 'Yes, restart',
     resetNo: 'Cancel',
@@ -6675,16 +6692,35 @@ class SotoWasHere extends React.Component {
     }
     this.eng = new window.SotoEngine(this.rootRef.current, this.cityRef.current, this.euroRef.current, this.engOpts());
     // Caccia ai punti: un punto si vede solo zoomando vicino e torna invisibile allontanandosi; una volta scoperto entra nell'elenco.
-    this.eng.onFound = id => {
-      if (!id || (this.foundNow || (this.foundNow = new Set(this.state.found))).has(id)) return;
-      this.foundNow.add(id);
+    this.eng.onFound = ids => {
+      const fn = this.foundNow || (this.foundNow = new Set(this.state.found)),
+        nw = String(ids || '').split(',').filter(id => id && !fn.has(id));
+      if (!nw.length) return;
+      nw.forEach(id => fn.add(id));
       this.setState(x => {
-        const f = x.found.concat([id]);
+        const f = x.found.concat(nw);
         safeSet('soto-found:v1', f);
         return {
           found: f
         };
       });
+      // avviso «Trovato!»: i punti scoperti insieme (es. un gruppo) diventano un solo avviso
+      this.fresh = (this.fresh || []).concat(nw);
+      clearTimeout(this.freshT);
+      this.freshT = setTimeout(() => {
+        const got = this.fresh;
+        this.fresh = [];
+        clearTimeout(this.toastT);
+        this.setState({
+          toast: {
+            ids: got,
+            k: Date.now()
+          }
+        });
+        this.toastT = setTimeout(() => this.setState({
+          toast: null
+        }), 3600);
+      }, 250);
     };
     this.eng.onPick = (x, z, sx, sy) => this.onPick(x, z, sx, sy);
     this.eng.onStatus = cityStatus => this.setState({
@@ -6708,6 +6744,15 @@ class SotoWasHere extends React.Component {
     });
     if (ps.view !== s.view || ps.city !== s.city || ps.sel !== s.sel || ps.draft !== s.draft) this.syncEng();
     if (this.eng && pp.options !== this.props.options) this.eng.setOptions(this.engOpts());
+    // Esc chiude la foto ingrandita
+    if (s.zoomPh && !ps.zoomPh) {
+      this.onEsc = e => {
+        if (e.key === 'Escape') this.setState({
+          zoomPh: null
+        });
+      };
+      window.addEventListener('keydown', this.onEsc);
+    } else if (!s.zoomPh && ps.zoomPh && this.onEsc) window.removeEventListener('keydown', this.onEsc);
   }
   canEdit() {
     return !this.api.auth || !!this.state.user;
@@ -6835,7 +6880,8 @@ class SotoWasHere extends React.Component {
     this.setState({
       found: [],
       sel: null,
-      askReset: false
+      askReset: false,
+      toast: null
     });
   }
   select(p) {
@@ -7096,6 +7142,20 @@ class SotoWasHere extends React.Component {
     const isCity = s.view === 'city',
       isEditor = isCity && s.mode === 'editor';
     const inCity = s.points.filter(p => p.city === s.city).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const groups = {};
+    {
+      const gm = (a, b) => Math.hypot((a.lat - b.lat) * 111320, (a.lon - b.lon) * 111320 * Math.cos(a.lat * Math.PI / 180));
+      const pub = isEditor ? inCity : inCity.filter(p => p.status === 'published');
+      const done = new Set();
+      pub.slice().sort((a, b) => a.id < b.id ? -1 : 1).forEach(p => {
+        if (done.has(p.id) || p.lat == null) return;
+        const g = pub.filter(q => !done.has(q.id) && q.lat != null && gm(p, q) < 35);
+        g.forEach(q => {
+          done.add(q.id);
+          groups[q.id] = g;
+        });
+      });
+    }
     const visible = isEditor ? inCity : inCity.filter(p => p.status === 'published' && (!s.filter || memIds(p).indexOf(s.filter) >= 0));
     const shown = isEditor ? visible : visible.filter(p => s.found.indexOf(p.id) >= 0 || s.sel === p.id),
       nFound = pubIn(s.city).filter(p => s.found.indexOf(p.id) >= 0).length;
@@ -7255,30 +7315,37 @@ class SotoWasHere extends React.Component {
       style: st('width:1px;height:16px;background:#a374f0')
     }), /*#__PURE__*/React.createElement("span", {
       style: st('width:5px;height:5px;background:#a374f0')
-    })))), C && visible.filter(p => !(d && d.id === p.id)).map(p => {
-      const ms = mems(p),
+    })))), C && visible.filter(p => !(d && d.id === p.id) && (isEditor || !groups[p.id] || groups[p.id].filter(q => visible.indexOf(q) >= 0)[0] === p)).map(p => {
+      const grp = isEditor ? [p] : (groups[p.id] || [p]).filter(q => visible.indexOf(q) >= 0),
+        gs = grp.length > 1 && grp.some(q => q.id === s.sel) ? grp.find(q => q.id === s.sel) : p;
+      const ms = isEditor || grp.length < 2 ? mems(p) : CREW.filter(m => grp.some(q => memIds(q).indexOf(m.id) >= 0)),
         m = ms[0],
         w = this.pos(p),
-        dr = p.status === 'draft';
+        dr = p.status === 'draft',
+        fresh = s.toast && grp.some(q => s.toast.ids.indexOf(q.id) >= 0);
       return /*#__PURE__*/React.createElement("div", {
         key: p.id,
         "data-wx": w.x,
         "data-wz": w.z,
         "data-bob": "1",
-        "data-pid": p.id,
-        "data-hide": !isEditor && s.sel !== p.id ? '1' : undefined,
+        "data-pid": grp.map(q => q.id).join(','),
+        "data-hide": !isEditor && !grp.some(q => q.id === s.sel) ? '1' : undefined,
         style: st('position:absolute;left:0;top:0;visibility:hidden')
       }, /*#__PURE__*/React.createElement("button", {
-        className: "soto-mk",
-        onClick: () => isEditor ? this.edit(p) : this.select(p),
-        title: ttl(p),
-        style: st(`position:absolute;left:0;bottom:0;transform:translateX(-50%) scale(${s.sel === p.id ? 1.25 : 1});transform-origin:bottom center;display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:0;cursor:pointer;pointer-events:auto;opacity:${dr ? 0.7 : 1}`)
+        className: 'soto-mk' + (fresh ? ' soto-pop' : ''),
+        onClick: () => isEditor ? this.edit(p) : this.select(gs),
+        title: grp.length > 1 ? grp.map(ttl).join(' · ') : ttl(p),
+        style: st(`position:absolute;left:0;bottom:0;transform:translateX(-50%) scale(${grp.some(q => q.id === s.sel) ? 1.25 : 1});transform-origin:bottom center;display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:0;cursor:pointer;pointer-events:auto;opacity:${dr ? 0.7 : 1}`)
       }, dr && /*#__PURE__*/React.createElement("span", {
         style: st('font-family:Silkscreen,monospace;font-size:10px;background:#0b0a0f;color:#f1eff5;border:1px dashed #a374f0;border-radius:4px;padding:1px 5px;margin-bottom:3px')
       }, S.draft), /*#__PURE__*/React.createElement("span", {
         className: "soto-beam",
         style: st(`color:${m.color}`)
-      }), faceRow(ms, 44, 9, q => `3px solid ${q.color}`, `box-shadow:3px 3px 0 #000,0 0 16px ${m.color}`), /*#__PURE__*/React.createElement("span", {
+      }), /*#__PURE__*/React.createElement("span", {
+        style: st('position:relative')
+      }, faceRow(ms, 44, 9, q => `3px solid ${q.color}`, `box-shadow:3px 3px 0 #000,0 0 16px ${m.color}`), grp.length > 1 && /*#__PURE__*/React.createElement("span", {
+        style: st('position:absolute;top:-9px;right:-11px;min-width:22px;height:22px;padding:0 5px;border-radius:11px;background:#f6c445;color:#0b0a0f;border:2px solid #0b0a0f;font:700 12px/18px Silkscreen,monospace;text-align:center;box-sizing:border-box;z-index:20')
+      }, grp.length)), /*#__PURE__*/React.createElement("span", {
         style: st(`width:3px;height:16px;background:${m.color};box-shadow:0 0 8px ${m.color}`)
       }), /*#__PURE__*/React.createElement("span", {
         className: "soto-ring",
@@ -7489,19 +7556,9 @@ class SotoWasHere extends React.Component {
         key: selP.id,
         className: "soto-card",
         style: st((narrow ? 'position:absolute;left:12px;right:12px;bottom:12px;max-height:56%;z-index:3;' : 'position:absolute;top:72px;right:clamp(72px,7vw,96px);width:min(380px, calc(100% - 24px));max-height:calc(100% - 96px);') + 'overflow:auto;background:rgba(17,14,25,0.96);border:1px solid #2e2347;border-radius:16px;box-shadow:0 20px 40px rgba(0,0,0,0.45)')
-      }, selP.photo ? /*#__PURE__*/React.createElement("div", {
-        style: st(`margin:12px 12px 0;padding:5px;background:#0b0a0f;border:3px solid ${m.color};box-shadow:4px 4px 0 #000`)
-      }, /*#__PURE__*/React.createElement("img", {
-        src: selP.photo,
-        alt: "",
-        style: st('display:block;width:100%;aspect-ratio:4/3;object-fit:cover')
-      })) : /*#__PURE__*/React.createElement("div", {
-        style: st(`height:12px;background:repeating-linear-gradient(90deg, ${m.color} 0 8px, #0b0a0f 8px 16px);opacity:0.7`)
-      }), /*#__PURE__*/React.createElement("div", {
-        style: st('padding:14px 18px 20px;display:flex;flex-direction:column;gap:10px')
       }, /*#__PURE__*/React.createElement("div", {
-        style: st('font-family:Silkscreen,monospace;font-size:11px;color:#a374f0;letter-spacing:0.04em;line-height:1.5')
-      }, "STAGE ", cN, " \xB7 ", city.name[L].toUpperCase(), selP.lat != null && selP.lon != null ? ` · ${Math.abs(selP.lat).toFixed(4)}°${selP.lat >= 0 ? 'N' : 'S'} ${Math.abs(selP.lon).toFixed(4)}°${selP.lon >= 0 ? 'E' : 'W'}` : ''), /*#__PURE__*/React.createElement("div", {
+        style: st('padding:14px 18px 12px;display:flex;flex-direction:column;gap:10px')
+      }, /*#__PURE__*/React.createElement("div", {
         style: st('display:flex;align-items:center;gap:10px')
       }, faceSet(ms, 40, 8, 2), /*#__PURE__*/React.createElement("div", {
         style: st('display:flex;flex-direction:column;gap:2px;flex:1;min-width:0')
@@ -7524,11 +7581,84 @@ class SotoWasHere extends React.Component {
         "aria-label": S.close,
         style: st(nb)
       }, "\xD7")), /*#__PURE__*/React.createElement("h2", {
-        style: st("margin:4px 0 0;font-family:'Titan One',sans-serif;font-weight:400;font-size:26px;line-height:1.1;text-wrap:pretty")
-      }, ttl(selP)), /*#__PURE__*/React.createElement("p", {
+        style: st("margin:0;font-family:'Titan One',sans-serif;font-weight:400;font-size:24px;line-height:1.1;text-wrap:pretty")
+      }, ttl(selP))), selP.photo ? /*#__PURE__*/React.createElement("button", {
+        onClick: () => this.setState({
+          zoomPh: selP.photo
+        }),
+        "aria-label": L === 'it' ? 'Ingrandisci la foto' : 'Enlarge photo',
+        style: st(`display:block;margin:0 12px;padding:5px;background:#0b0a0f;border:3px solid ${m.color};box-shadow:4px 4px 0 #000;cursor:zoom-in;width:calc(100% - 24px);box-sizing:border-box`)
+      }, /*#__PURE__*/React.createElement("img", {
+        src: selP.photo,
+        alt: "",
+        style: st(`display:block;width:100%;height:auto;max-height:${narrow ? '30vh' : '46vh'};object-fit:contain;margin:0 auto`)
+      })) : /*#__PURE__*/React.createElement("div", {
+        style: st(`height:8px;margin:0 12px;background:repeating-linear-gradient(90deg, ${m.color} 0 8px, #0b0a0f 8px 16px);opacity:0.7`)
+      }), /*#__PURE__*/React.createElement("div", {
+        style: st('padding:12px 18px 18px;display:flex;flex-direction:column;gap:10px')
+      }, (groups[selP.id] || []).length > 1 && !isEditor && /*#__PURE__*/React.createElement("div", {
+        style: st('display:flex;flex-wrap:wrap;gap:6px;align-items:center')
+      }, /*#__PURE__*/React.createElement("span", {
+        style: st('font-size:12px;color:#9a96a6;width:100%')
+      }, S.here(groups[selP.id].length)), groups[selP.id].map(q => /*#__PURE__*/React.createElement("button", {
+        key: q.id,
+        onClick: () => this.select(q),
+        "aria-pressed": q.id === selP.id,
+        style: st(`height:30px;padding:0 10px;border-radius:8px;font-size:13px;cursor:pointer;border:1px solid ${q.id === selP.id ? '#a374f0' : '#2e2347'};background:${q.id === selP.id ? '#2a1d4a' : 'transparent'};color:#f1eff5`)
+      }, ttl(q)))), /*#__PURE__*/React.createElement("div", {
+        style: st('font-family:Silkscreen,monospace;font-size:11px;color:#a374f0;letter-spacing:0.04em;line-height:1.5')
+      }, "STAGE ", cN, " \xB7 ", city.name[L].toUpperCase(), selP.lat != null && selP.lon != null ? ` · ${Math.abs(selP.lat).toFixed(4)}°${selP.lat >= 0 ? 'N' : 'S'} ${Math.abs(selP.lon).toFixed(4)}°${selP.lon >= 0 ? 'E' : 'W'}` : ''), /*#__PURE__*/React.createElement("p", {
         style: st('margin:0;font-size:15px;line-height:1.55;color:#d6d2de;white-space:pre-wrap;text-wrap:pretty')
       }, selP.text && (selP.text[L] || selP.text.it || selP.text.en) || '')));
-    })(), isEditor && d && /*#__PURE__*/React.createElement("article", {
+    })(), s.toast && !isEditor && (() => {
+      const got = s.toast.ids.map(id => s.points.find(q => q.id === id)).filter(Boolean),
+        tot = pubIn(s.city).length,
+        all = tot > 0 && nFound >= tot,
+        q0 = got[0];
+      if (!q0) return null;
+      const ms = mems(q0);
+      return /*#__PURE__*/React.createElement("div", {
+        key: s.toast.k,
+        className: 'soto-found' + (all ? ' all' : ''),
+        role: "status"
+      }, Array.from({
+        length: all ? 18 : 10
+      }, (_, i) => {
+        const a = i / (all ? 18 : 10) * Math.PI * 2,
+          r = all ? 90 : 60;
+        return /*#__PURE__*/React.createElement("span", {
+          key: i,
+          className: "soto-spark",
+          style: st(`left:30px;top:28px;background:${i % 3 ? all ? '#f6c445' : '#a374f0' : '#f1eff5'};--dx:${Math.round(Math.cos(a) * r)}px;--dy:${Math.round(Math.sin(a) * r * 0.7)}px;animation-delay:${i % 4 * 40}ms`)
+        });
+      }), faceSet(ms, 40, 8, 2), /*#__PURE__*/React.createElement("span", {
+        style: st('display:flex;flex-direction:column;gap:2px;min-width:0')
+      }, /*#__PURE__*/React.createElement("span", {
+        style: st(`font-family:Silkscreen,monospace;font-size:11px;letter-spacing:.04em;color:${all ? '#f6c445' : '#a374f0'}`)
+      }, all ? S.allFound(city.name[L]) : got.length > 1 ? S.gotN(got.length) : S.gotIt), /*#__PURE__*/React.createElement("span", {
+        style: st("font-family:'Titan One',sans-serif;font-size:17px;line-height:1.15;color:#f1eff5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap")
+      }, got.length > 1 ? got.map(ttl).join(' · ') : ttl(q0)), /*#__PURE__*/React.createElement("span", {
+        style: st('font-size:12px;color:#9a96a6')
+      }, S.foundOf(nFound, tot))));
+    })(), s.zoomPh && /*#__PURE__*/React.createElement("div", {
+      className: "soto-lb",
+      role: "dialog",
+      "aria-modal": "true",
+      "aria-label": L === 'it' ? 'Foto' : 'Photo',
+      onClick: () => this.setState({
+        zoomPh: null
+      })
+    }, /*#__PURE__*/React.createElement("img", {
+      src: s.zoomPh,
+      alt: "",
+      style: st('max-width:100%;max-height:100%;object-fit:contain;border:3px solid #a374f0;box-shadow:6px 6px 0 #000')
+    }), /*#__PURE__*/React.createElement("button", {
+      onClick: () => this.setState({
+        zoomPh: null
+      }),
+      "aria-label": S.close,
+      style: st('position:absolute;top:14px;right:14px;width:44px;height:44px;border-radius:10px;border:1px solid #2e2347;background:#110e19;color:#f1eff5;font-size:22px;cursor:pointer')
+    }, "\xD7")), isEditor && d && /*#__PURE__*/React.createElement("article", {
       style: st(`position:absolute;left:${pp.left}px;top:${pp.top}px;width:min(340px, calc(100% - 24px));max-height:${pp.maxH};overflow-y:auto;overflow-x:hidden;z-index:2;background:rgba(17,14,25,0.97);border:1px solid #5b3fb0;border-radius:16px;box-shadow:0 24px 48px rgba(0,0,0,0.55);display:flex;flex-direction:column`)
     }, /*#__PURE__*/React.createElement("div", {
       style: st('display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px 10px')
