@@ -6693,6 +6693,7 @@ class SotoWasHere extends React.Component {
     this.eng = new window.SotoEngine(this.rootRef.current, this.cityRef.current, this.euroRef.current, this.engOpts());
     // Caccia ai punti: un punto si vede solo zoomando vicino e torna invisibile allontanandosi; una volta scoperto entra nell'elenco.
     this.eng.onFound = ids => {
+      if (this.huntPause && Date.now() < this.huntPause) return; // durante il ritorno alla vista d'insieme dopo «Ricomincia»
       const fn = this.foundNow || (this.foundNow = new Set(this.state.found)),
         nw = String(ids || '').split(',').filter(id => id && !fn.has(id));
       if (!nw.length) return;
@@ -6874,9 +6875,14 @@ class SotoWasHere extends React.Component {
     return (el ? el.clientWidth : typeof innerWidth === 'undefined' ? 1200 : innerWidth) <= 860;
   }
   // Ricomincia la caccia: dimentica i punti trovati in tutte le citta (sono salvati solo nel browser di chi visita).
+  // la camera torna alla vista d'insieme: da vicino il punto inquadrato verrebbe subito ritrovato
   resetHunt() {
     this.foundNow = new Set();
+    this.fresh = [];
+    clearTimeout(this.freshT);
     safeSet('soto-found:v1', []);
+    this.huntPause = Date.now() + 3000;
+    if (this.eng && this.eng.resetView) this.eng.resetView();
     this.setState({
       found: [],
       sel: null,

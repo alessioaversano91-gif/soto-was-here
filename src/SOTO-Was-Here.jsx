@@ -2573,6 +2573,7 @@ class SotoWasHere extends React.Component {
     this.eng = new window.SotoEngine(this.rootRef.current, this.cityRef.current, this.euroRef.current, this.engOpts());
     // Caccia ai punti: un punto si vede solo zoomando vicino e torna invisibile allontanandosi; una volta scoperto entra nell'elenco.
     this.eng.onFound = (ids) => {
+      if (this.huntPause && Date.now() < this.huntPause) return; // durante il ritorno alla vista d'insieme dopo «Ricomincia»
       const fn = this.foundNow || (this.foundNow = new Set(this.state.found)), nw = String(ids || '').split(',').filter((id) => id && !fn.has(id));
       if (!nw.length) return; nw.forEach((id) => fn.add(id));
       this.setState((x) => { const f = x.found.concat(nw); safeSet('soto-found:v1', f); return { found: f }; });
@@ -2625,7 +2626,8 @@ class SotoWasHere extends React.Component {
   setHd(v) { this.setState({ hd: v }); if (this.eng) this.eng.setOptions({ pixel: v ? 1 : (this.props.options || {}).pixelSize ?? 2 }); }
   isNarrow() { const el = this.rootRef.current; return (el ? el.clientWidth : typeof innerWidth === 'undefined' ? 1200 : innerWidth) <= 860; }
   // Ricomincia la caccia: dimentica i punti trovati in tutte le citta (sono salvati solo nel browser di chi visita).
-  resetHunt() { this.foundNow = new Set(); safeSet('soto-found:v1', []); this.setState({ found: [], sel: null, askReset: false, toast: null }); }
+  // la camera torna alla vista d'insieme: da vicino il punto inquadrato verrebbe subito ritrovato
+  resetHunt() { this.foundNow = new Set(); this.fresh = []; clearTimeout(this.freshT); safeSet('soto-found:v1', []); this.huntPause = Date.now() + 3000; if (this.eng && this.eng.resetView) this.eng.resetView(); this.setState({ found: [], sel: null, askReset: false, toast: null }); }
   select(p) { const w = this.pos(p); this.setState({ sel: p.id }); if (this.eng) this.eng.flyTo(w.x, w.z, 11); }
   edit(p) { const w = this.pos(p); this.setState((s) => ({ draft: { id: p.id, city: p.city, member: memIds(p)[0], members: memIds(p).slice(), titleIt: p.title.it || '', titleEn: p.title.en || '', textIt: p.text.it || '', textEn: p.text.en || '', date: p.date, photo: p.photo, photoFile: null, status: p.status, x: w.x, z: w.z, lat: p.lat, lon: p.lon }, pop: null, draftLang: s.lang })); if (this.eng) this.eng.flyTo(w.x, w.z, 16); }
   setDraft(patch) { this.setState((s) => ({ draft: { ...s.draft, ...patch } })); }

@@ -264,3 +264,11 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 - [x] Provato in locale su desktop e a misura di iPhone 13
 - [ ] Non visto su un telefono vero; l'avviso dorato di città completata non provato fino in fondo
 - Nota build: serve @babel/standalone 7 (con la 8 la pagina non parte)
+
+## Check periodico (3 dicembre)
+- [x] Artifact e sito allineati: 17 punti, nessun punto in sospeso
+- [x] Stabilità: tre giri completi delle 4 città senza errori; memoria stabile (139 geometrie, memoria della pagina che torna ai valori iniziali)
+- [x] Caccia completa a Mantova: avviso dorato «Tutti i punti di Mantova trovati!»
+- [x] Inglese: nessun testo rimasto in italiano nel pannello
+- [x] Editor (?edit=1): tutti i punti visibili e separati, modulo di modifica aperto
+- [x] Corretto: «Ricomincia la caccia» da vicino ritrovava subito il punto inquadrato. Ora la camera torna alla vista d'insieme e la scoperta resta in pausa per 3 secondi
