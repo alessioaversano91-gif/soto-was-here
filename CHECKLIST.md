@@ -272,3 +272,9 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 - [x] Inglese: nessun testo rimasto in italiano nel pannello
 - [x] Editor (?edit=1): tutti i punti visibili e separati, modulo di modifica aperto
 - [x] Corretto: «Ricomincia la caccia» da vicino ritrovava subito il punto inquadrato. Ora la camera torna alla vista d'insieme e la scoperta resta in pausa per 3 secondi
+
+## Telefono e link diretto (3 dicembre)
+- [x] Su telefono il pannello della città, da chiuso, è una striscia compatta (nome, punti trovati, «Apri ▾») alta ~45 px invece di ~230
+- [x] Link diretto a un punto: indirizzo del sito con ?p=<id>; apre la città, la scheda e vola sul punto. Funziona per i punti pubblicati
+- [x] Pulsante ⇪ nella scheda: su telefono apre la condivisione del sistema, su computer copia il link («Link copiato»); se la copia non è permessa mostra il link da copiare a mano. Il link punta sempre al sito pubblico, anche dall'artifact
+- [x] Provato in locale su computer e a misura di iPhone 13

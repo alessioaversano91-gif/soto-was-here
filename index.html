@@ -6425,6 +6425,9 @@ const STR = {
     hunt: 'I punti sono nascosti: zooma sulla mappa per scoprirli.',
     resetHunt: 'Ricomincia la caccia',
     gotIt: 'Trovato!',
+    share: 'Copia il link a questo punto',
+    copied: 'Link copiato: incollalo dove vuoi.',
+    copyHint: 'Copia questo link:',
     gotN: n => `${n} punti trovati!`,
     allFound: c => `Tutti i punti di ${c} trovati!`,
     here: n => `Qui ci sono ${n} punti:`,
@@ -6493,6 +6496,9 @@ const STR = {
     hunt: 'The points are hidden: zoom in on the map to find them.',
     resetHunt: 'Restart the hunt',
     gotIt: 'Found it!',
+    share: 'Copy the link to this point',
+    copied: 'Link copied: paste it anywhere.',
+    copyHint: 'Copy this link:',
     gotN: n => `${n} points found!`,
     allFound: c => `All points in ${c} found!`,
     here: n => `${n} points right here:`,
@@ -6634,10 +6640,13 @@ class SotoWasHere extends React.Component {
   }
   componentDidMount() {
     this.boot();
-    Promise.resolve(this.api.load ? this.api.load() : []).then(points => this.setState({
-      points: points || [],
-      loaded: true
-    }), e => {
+    Promise.resolve(this.api.load ? this.api.load() : []).then(points => {
+      this.setState({
+        points: points || [],
+        loaded: true
+      });
+      this.openLink(points || []);
+    }, e => {
       console.error(e);
       this.setState({
         loaded: true
@@ -6889,6 +6898,69 @@ class SotoWasHere extends React.Component {
       askReset: false,
       toast: null
     });
+  }
+  // Apertura da link diretto: va in citta, apre la scheda e, appena la citta e pronta, ci vola sopra.
+  openLink(points) {
+    const p = LINK_ID && points.find(q => q.id === LINK_ID && q.status === 'published');
+    if (!p) return;
+    this.setState({
+      view: 'city',
+      city: p.city,
+      mode: 'explore',
+      sel: p.id,
+      draft: null,
+      filter: null
+    });
+    let n = 0;
+    clearInterval(this.linkT);
+    this.linkT = setInterval(() => {
+      n++;
+      const e = this.eng;
+      if (this.state.sel !== p.id || n > 200) {
+        clearInterval(this.linkT);
+        return;
+      }
+      if (e && e.readyId === p.city && e.city) {
+        clearInterval(this.linkT);
+        const w = this.pos(p);
+        e.flyTo(w.x, w.z, 11);
+      }
+    }, 250);
+  }
+  linkOf(p) {
+    return SITE_URL + '?p=' + encodeURIComponent(p.id);
+  }
+  async share(p, title) {
+    const url = this.linkOf(p);
+    try {
+      if (navigator.share && this.isNarrow()) {
+        await navigator.share({
+          title: 'SOTO Was Here · ' + title,
+          url
+        });
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(url);
+      ok = true;
+    } catch (e) {
+      ok = false;
+    }
+    clearTimeout(this.shareT);
+    this.setState({
+      shared: {
+        id: p.id,
+        ok,
+        url
+      }
+    });
+    this.shareT = setTimeout(() => this.setState({
+      shared: null
+    }), ok ? 2500 : 12000);
   }
   select(p) {
     const w = this.pos(p);
@@ -7428,7 +7500,20 @@ class SotoWasHere extends React.Component {
       style: st(langBtn(L === 'en'))
     }, "EN")))), isCity && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("aside", {
       style: st(`position:absolute;top:${narrow ? 108 : 72}px;left:clamp(12px,2vw,24px);width:min(360px, calc(100% - ${narrow && !panelOn ? 92 : 24}px));max-height:calc(100% - ${narrow ? 290 : 96}px);display:flex;flex-direction:column;background:rgba(17,14,25,0.94);border:1px solid #2e2347;border-radius:16px;overflow:hidden;box-shadow:0 20px 40px rgba(0,0,0,0.4)`)
-    }, /*#__PURE__*/React.createElement("div", {
+    }, narrow && !panelOn ? /*#__PURE__*/React.createElement("button", {
+      onClick: () => this.setState({
+        panel: true,
+        panelTouched: true
+      }),
+      "aria-expanded": "false",
+      style: st('display:flex;align-items:center;gap:10px;padding:9px 12px;background:none;border:0;color:#f1eff5;cursor:pointer;text-align:left;width:100%')
+    }, /*#__PURE__*/React.createElement("span", {
+      style: st("font-family:'Titan One',sans-serif;font-size:22px;line-height:1;-webkit-text-stroke:3px #6d36e0;paint-order:stroke fill")
+    }, city.name[L]), /*#__PURE__*/React.createElement("span", {
+      style: st('font-size:13px;color:#9a96a6;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis')
+    }, s.loaded ? isEditor ? cnt(inCity.length) : nFound + '/' + pubIn(s.city).length : ''), /*#__PURE__*/React.createElement("span", {
+      style: st('font-size:12px;color:#9a96a6;border:1px solid #2e2347;border-radius:8px;padding:4px 8px')
+    }, S.show, " \u25BE")) : /*#__PURE__*/React.createElement("div", {
       style: st('padding:16px 18px 14px;display:flex;flex-direction:column;gap:4px;border-bottom:1px solid #2e2347')
     }, /*#__PURE__*/React.createElement("div", {
       style: st('display:flex;align-items:center;justify-content:space-between;gap:8px')
@@ -7580,13 +7665,28 @@ class SotoWasHere extends React.Component {
         onClick: () => go(1),
         "aria-label": L === 'it' ? 'Punto successivo' : 'Next point',
         style: st(nb)
-      }, "\u203A"), /*#__PURE__*/React.createElement("button", {
+      }, "\u203A"), !isEditor && selP.status === 'published' && /*#__PURE__*/React.createElement("button", {
+        onClick: () => this.share(selP, ttl(selP)),
+        "aria-label": S.share,
+        title: S.share,
+        style: st(nb)
+      }, "\u21EA"), /*#__PURE__*/React.createElement("button", {
         onClick: () => this.setState({
           sel: null
         }),
         "aria-label": S.close,
         style: st(nb)
-      }, "\xD7")), /*#__PURE__*/React.createElement("h2", {
+      }, "\xD7")), s.shared && s.shared.id === selP.id && (s.shared.ok ? /*#__PURE__*/React.createElement("div", {
+        role: "status",
+        style: st('font-size:13px;color:#c9b8f0')
+      }, S.copied) : /*#__PURE__*/React.createElement("div", {
+        style: st('display:flex;flex-direction:column;gap:4px;font-size:12px;color:#9a96a6')
+      }, S.copyHint, /*#__PURE__*/React.createElement("input", {
+        readOnly: true,
+        value: s.shared.url,
+        onFocus: e => e.target.select(),
+        style: st('height:32px;padding:0 8px;border-radius:8px;border:1px solid #2e2347;background:#0b0a0f;color:#f1eff5;font-size:13px')
+      }))), /*#__PURE__*/React.createElement("h2", {
         style: st("margin:0;font-family:'Titan One',sans-serif;font-weight:400;font-size:24px;line-height:1.1;text-wrap:pretty")
       }, ttl(selP))), selP.photo ? /*#__PURE__*/React.createElement("button", {
         onClick: () => this.setState({
@@ -7979,6 +8079,16 @@ const SEED = [{
 /* Sito pubblico (GitHub): i punti arrivano dal file data/points.json del repository, scritto a ogni «pubblica i punti».
    Li si modifica nell'artifact su claude.ai; qui l'Editor resta nascosto (per provarlo in locale: ?edit=1, senza salvataggio). */
 const ON_CLAUDE = typeof window !== 'undefined' && !!(window.claude && window.claude.use);
+// Indirizzo pubblico del sito: i link ai punti puntano sempre qui, anche quando si condividono dall'artifact.
+const SITE_URL = 'https://alessioaversano91-gif.github.io/soto-was-here/';
+const LINK_ID = (() => {
+  try {
+    const m = /[?&]p=([A-Za-z0-9_-]{4,40})/.exec(location.search);
+    return m ? m[1] : null;
+  } catch (e) {
+    return null;
+  }
+})();
 const memoryApi = {
   readOnly: !ON_CLAUDE && !(typeof location !== 'undefined' && /[?&]edit=1/.test(location.search)),
   load: async () => {
