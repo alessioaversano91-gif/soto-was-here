@@ -285,3 +285,5 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 - [x] Messaggi: «Avvicinati per cercare in questa zona» (troppo lontano), «Niente nel raggio di 70 m… ma qualcosa c'è qui vicino» (punto non trovato entro 300 m), «Niente nel raggio di 70 m», «Qui hai già trovato tutto»
 - [x] Provato in locale a Marsiglia: zoom normale non scopre più nulla; Cerca a 50 m da un punto lo trova, a 200 m dà l'indizio, nel vuoto dice niente; da vicinissimo il punto compare da solo
 - [ ] Animazione dell'anello non verificabile nel browser di prova (troppo lento): da guardare sul computer vero
+- [x] Suggerimento in basso aggiornato: «Avvicinati molto o usa Cerca qui per scoprire i punti» (anche in inglese)
+- [x] Etichette dei luoghi: non compaiono più sotto pannello della città, colonne dei pulsanti e «Cerca qui», né tagliate dal bordo dello schermo. Provato in locale su telefono e computer: zero etichette coperte o tagliate

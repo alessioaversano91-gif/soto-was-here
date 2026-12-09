@@ -5932,7 +5932,13 @@ window.SOTO_EURO = {
       const T = this.controls.target,
         cd = this.camera.position.distanceTo(T),
         ZD = 28,
-        boxes = [];
+        boxes = [],
+        cr = this.cityEl.getBoundingClientRect();
+      // le etichette dei luoghi non finiscono sotto pannelli e pulsanti: le loro aree contano come gia occupate
+      document.querySelectorAll('[data-occ]').forEach(o => {
+        const r = o.getBoundingClientRect();
+        if (r.width) boxes.push([r.left - cr.left, r.top - cr.top, r.right - cr.left, r.bottom - cr.top]);
+      });
       els.forEach(el => {
         const x = +el.dataset.wx,
           z = +el.dataset.wz;
@@ -5975,10 +5981,10 @@ window.SOTO_EURO = {
             sy2 = (-this.v.y * 0.5 + 0.5) * h,
             lw = (el.textContent.trim().length * 7.4 + 18) / 2;
           const bx = [sx - lw, sy2 - 46, sx + lw, sy2 - 20];
-          if (boxes.some(o => bx[0] < o[2] + 4 && bx[2] > o[0] - 4 && bx[1] < o[3] + 2 && bx[3] > o[1] - 2)) {
+          if (bx[0] < 4 || bx[2] > w - 4 || bx[1] < 0 || boxes.some(o => bx[0] < o[2] + 4 && bx[2] > o[0] - 4 && bx[1] < o[3] + 2 && bx[3] > o[1] - 2)) {
             el.style.visibility = 'hidden';
             return;
-          }
+          } // niente etichette tagliate dal bordo
           boxes.push(bx);
         }
         el.style.visibility = '';
@@ -6448,7 +6454,7 @@ const STR = {
     huntMore: n => n === 1 ? 'Ne manca ancora 1: continua a cercare.' : `Ne mancano ancora ${n}: continua a cercare.`,
     foundOf: (a, b) => b ? `${a} di ${b} ${b === 1 ? 'punto trovato' : 'punti trovati'}` : 'Nessun punto',
     clickToAdd: 'Clicca su un punto del diorama per aggiungere un elemento.',
-    zoomHint: 'Zooma o doppio clic per scoprire i luoghi · Spazio + trascina per spostarti',
+    zoomHint: 'Avvicinati molto o usa Cerca qui per scoprire i punti · Spazio + trascina per spostarti',
     zoomHintTouch: 'Trascina per spostarti · due dita per ruotare e zoomare',
     textLang: 'Testi in',
     moveHint: 'Clicca altrove sul diorama per spostare il punto.',
@@ -6525,7 +6531,7 @@ const STR = {
     huntMore: n => n === 1 ? '1 more to find: keep looking.' : `${n} more to find: keep looking.`,
     foundOf: (a, b) => b ? `${a} of ${b} ${b === 1 ? 'point found' : 'points found'}` : 'No points',
     clickToAdd: 'Click anywhere on the diorama to add an entry.',
-    zoomHint: 'Zoom or double-click to discover places · Space + drag to pan',
+    zoomHint: 'Get really close or use Search here to discover points · Space + drag to pan',
     zoomHintTouch: 'Drag to pan · two fingers to rotate and zoom',
     textLang: 'Texts in',
     moveHint: 'Click elsewhere on the diorama to move the point.',
@@ -7599,6 +7605,7 @@ class SotoWasHere extends React.Component {
       }),
       style: st(langBtn(L === 'en'))
     }, "EN")))), isCity && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("aside", {
+      "data-occ": "1",
       style: st(`position:absolute;top:${narrow ? 108 : 72}px;left:clamp(12px,2vw,24px);width:min(360px, calc(100% - ${narrow && !panelOn ? 92 : 24}px));max-height:calc(100% - ${narrow ? 290 : 96}px);display:flex;flex-direction:column;background:rgba(17,14,25,0.94);border:1px solid #2e2347;border-radius:16px;overflow:hidden;box-shadow:0 20px 40px rgba(0,0,0,0.4)`)
     }, narrow && !panelOn ? /*#__PURE__*/React.createElement("button", {
       onClick: () => this.setState({
@@ -7829,6 +7836,7 @@ class SotoWasHere extends React.Component {
       key: s.scanMsg.k,
       style: st('padding:7px 12px;border-radius:10px;background:#110e19;border:1px solid #2e2347;color:#f1eff5;font-size:13px;white-space:nowrap;box-shadow:3px 3px 0 #000')
     }, S['scan_' + s.scanMsg.t]), /*#__PURE__*/React.createElement("button", {
+      "data-occ": "1",
       onClick: () => this.scan(),
       "aria-label": S.scanHelp,
       title: S.scanHelp,
@@ -8035,6 +8043,7 @@ class SotoWasHere extends React.Component {
     }, "OpenStreetMap"), " \xB7 Terrain: Mapzen/AWS"), isEditor && !d && C && /*#__PURE__*/React.createElement("div", {
       style: st('position:absolute;left:50%;bottom:24px;transform:translateX(-50%);max-width:calc(100% - 140px);text-align:center;background:#0b0a0f;border:1px solid #a374f0;border-radius:10px;padding:10px 14px;font-family:Silkscreen,monospace;font-size:12px;color:#f1eff5;pointer-events:none')
     }, S.clickToAdd), /*#__PURE__*/React.createElement("div", {
+      "data-occ": "1",
       style: st('position:absolute;right:clamp(12px,2vw,24px);bottom:168px;display:flex;flex-direction:column;border:1px solid #2e2347;border-radius:12px;overflow:hidden;background:rgba(17,14,25,0.94)')
     }, [['alba', '\u263C', 'Alba', 'Dawn'], ['giorno', '\u2600', 'Giorno', 'Day'], ['tramonto', '\u25D0', 'Tramonto', 'Sunset'], ['notte', '\u263E', 'Notte', 'Night'], ['auto', '\u21BB', 'Ciclo automatico', 'Auto cycle']].map(([id, ic, it, en]) => /*#__PURE__*/React.createElement("button", {
       key: id,
@@ -8050,6 +8059,7 @@ class SotoWasHere extends React.Component {
       "aria-pressed": s.hd,
       style: st(`width:44px;height:34px;border:0;background:${s.hd ? '#2e2347' : 'none'};color:${s.hd ? '#ffd98a' : '#9a96a6'};font-family:Silkscreen,monospace;font-size:11px;cursor:pointer`)
     }, s.hd ? 'HD' : 'PX')), /*#__PURE__*/React.createElement("div", {
+      "data-occ": "1",
       style: st('position:absolute;right:clamp(12px,2vw,24px);bottom:24px;display:flex;flex-direction:column;border:1px solid #2e2347;border-radius:12px;overflow:hidden;background:rgba(17,14,25,0.94)')
     }, /*#__PURE__*/React.createElement("button", {
       onClick: () => this.eng && this.eng.zoom(0.75),
