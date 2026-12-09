@@ -280,6 +280,27 @@
  },
  {
   "city": "marsiglia",
+  "date": "2025-02-03",
+  "id": "pmxg9uhb7hwsn",
+  "lat": 43.291393,
+  "lon": 5.366918,
+  "member": "albi",
+  "members": [
+   "albi"
+  ],
+  "photo": "data/photos/pmxg9uhb7hwsn.jpg?v=aad7c454",
+  "status": "published",
+  "text": {
+   "en": "",
+   "it": ""
+  },
+  "title": {
+   "en": "",
+   "it": "SOTO Was Here"
+  }
+ },
+ {
+  "city": "marsiglia",
   "date": "2025-02-04",
   "id": "pmwrrn0mqy66l",
   "lat": 43.284582,
