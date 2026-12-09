@@ -278,3 +278,10 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 - [x] Link diretto a un punto: indirizzo del sito con ?p=<id>; apre la città, la scheda e vola sul punto. Funziona per i punti pubblicati
 - [x] Pulsante ⇪ nella scheda: su telefono apre la condivisione del sistema, su computer copia il link («Link copiato»); se la copia non è permessa mostra il link da copiare a mano. Il link punta sempre al sito pubblico, anche dall'artifact
 - [x] Provato in locale su computer e a misura di iPhone 13
+
+## Caccia più difficile e «Cerca qui» (9 dicembre)
+- [x] Un punto da trovare compare solo con la camera vicinissima (più vicino di un doppio clic) e a meno di 40 m dal centro della vista. I punti già trovati tornano visibili con la regola di prima (zoom normale, ~1 km)
+- [x] Mirino al centro della mappa e pulsante «◎ Cerca qui»: scansiona 70 m attorno al centro della vista, con un anello che si allarga sul terreno. I punti nel raggio vengono scoperti
+- [x] Messaggi: «Avvicinati per cercare in questa zona» (troppo lontano), «Niente nel raggio di 70 m… ma qualcosa c'è qui vicino» (punto non trovato entro 300 m), «Niente nel raggio di 70 m», «Qui hai già trovato tutto»
+- [x] Provato in locale a Marsiglia: zoom normale non scopre più nulla; Cerca a 50 m da un punto lo trova, a 200 m dà l'indizio, nel vuoto dice niente; da vicinissimo il punto compare da solo
+- [ ] Animazione dell'anello non verificabile nel browser di prova (troppo lento): da guardare sul computer vero
