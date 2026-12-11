@@ -19,6 +19,49 @@ LIBS = '''<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/thre
 <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
 '''
+# Sul sito le librerie stanno nella cartella vendor/ (stesso indirizzo del sito: niente collegamenti a server esterni).
+VLIBS = '''<script src="vendor/three-r128.min.js"></script>
+<script src="vendor/react-18.3.1.min.js"></script>
+<script src="vendor/react-dom-18.3.1.min.js"></script>
+'''
+# Il service worker (sw.js) tiene sul telefono librerie, dati delle citta e foto: le visite successive partono subito.
+SW = r'''<script>if ('serviceWorker' in navigator && /^https:|^http:\/\/localhost/.test(location.href)) window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });</script>
+'''
+
+def city_bin(blob):
+    """Dati di una citta in forma binaria compatta: coordinate come differenze (varint), il tutto in gzip."""
+    import base64, gzip, struct
+    G = json.loads(gzip.decompress(base64.b64decode(blob)))
+    u16 = lambda s: struct.unpack('<%dH' % (len(base64.b64decode(s)) // 2), base64.b64decode(s))
+    def vi(n, o):
+        while n >= 0x80: o.append((n & 0x7f) | 0x80); n >>= 7
+        o.append(n)
+    zz = lambda v: (v << 1) ^ (v >> 31)
+    def enc_e(A):
+        o, pv = bytearray(), 0
+        for v in A: vi(zz(v - pv), o); pv = v
+        return o
+    def enc_poly(A, rings):
+        o, q, px, py = bytearray(), 0, 0, 0
+        while q < len(A):
+            vi(A[q], o); vi(A[q + 1], o); cnt = A[q + 1]; q += 2
+            for _ in range(cnt if rings else 1):
+                if rings: n = A[q]; vi(n, o); q += 1
+                else: n = cnt
+                for _ in range(n):
+                    vi(zz(A[q] - px), o); vi(zz(A[q + 1] - py), o); px, py = A[q], A[q + 1]; q += 2
+        assert q == len(A)
+        return o
+    secs = [('t', G['t'].encode('ascii'), len(G['t'])), ('h', base64.b64decode(G['h']), 0)]
+    E = u16(G['e']); secs.append(('e', enc_e(E), len(E)))
+    if G.get('fp'): F = u16(G['fp']); secs.append(('fp', enc_poly(F, True), len(F)))
+    if G.get('rd'): R = u16(G['rd']); secs.append(('rd', enc_poly(R, False), len(R)))
+    hdr = {k: G[k] for k in ('NX', 'NZ', 'cell', 'b', 'size', 'fpW', 'fpH', 'fpN') if k in G}
+    hdr['s'] = [[k, len(b), c] for k, b, c in secs]
+    hj = json.dumps(hdr, separators=(',', ':')).encode()
+    raw = struct.pack('<I', len(hj)) + hj + b''.join(bytes(b) for _, b, _ in secs)
+    return gzip.compress(raw, 9, mtime=0)
+
 ERR = '''document.body.innerHTML = '<pre style="color:#f1eff5;padding:16px;white-space:pre-wrap">' + e.message + '\\n' + (e.stack || '') + '</pre>';'''
 PREP = lambda c: re.sub(r'^import .*$', '', c, flags=re.M).replace('window.THREE = Object.assign({}, THREE_NS);', 'window.THREE = Object.assign({}, THREE_UMD);').replace('export default function App', 'window.__App = function App')
 
@@ -33,9 +76,24 @@ def compiled(split=False):
             (root / 'data').mkdir(exist_ok=True)
             urls = {}
             for cid, blob in re.findall(r"(\w+): '([^']+)'", m.group(3)):
-                (root / 'data' / (cid + '.txt')).write_text(blob, encoding='ascii')
-                urls[cid] = 'data/%s.txt?v=%s' % (cid, hashlib.sha1(blob.encode()).hexdigest()[:8])
+                bn = city_bin(blob)
+                (root / 'data' / (cid + '.bin')).write_bytes(bn)
+                old = root / 'data' / (cid + '.txt')
+                if old.exists(): old.unlink()
+                urls[cid] = 'data/%s.bin?v=%s' % (cid, hashlib.sha1(bn).hexdigest()[:8])
             data.append('"EMBED_CITY":' + json.dumps(urls))
+            lines.append('%sconst %s = window.__SOTO_DATA.%s;' % (m.group(1), m.group(2), m.group(2)))
+        elif m and split and m.group(2) in ('EMBED_GRIDS', 'PREVIEW'):
+            # Mappe di riserva e anteprime: sul sito in file a parte, scaricati solo se servono.
+            import hashlib
+            val = m.group(3)
+            if m.group(2) == 'EMBED_GRIDS':
+                name, body_ = 'grids.txt', val.strip("'")
+            else:
+                name, body_ = 'preview.json', val
+            (root / 'data' / name).write_text(body_, encoding='ascii')
+            url = 'data/%s?v=%s' % (name, hashlib.sha1(body_.encode()).hexdigest()[:8])
+            data.append('%s:%s' % (json.dumps(m.group(2)), json.dumps(url)))
             lines.append('%sconst %s = window.__SOTO_DATA.%s;' % (m.group(1), m.group(2), m.group(2)))
         elif m:
             data.append('%s:%s' % (json.dumps(m.group(2)), m.group(3)))
@@ -54,8 +112,15 @@ def compiled(split=False):
 
 def body(extra='', split=False):
     c = compiled(split)
+    if c and split:
+        # Sul sito il codice sta in app.js (con la versione nel nome): il telefono lo tiene in memoria tra una visita e l'altra.
+        import hashlib
+        app = c[0] + '\n(function (React, THREE_UMD) {\n  try {\n' + c[1] + '\n    ReactDOM.createRoot(document.getElementById(\'root\')).render(React.createElement(window.__App));\n  } catch (e) {\n    ' + ERR + '\n  }\n})(window.React, window.THREE);\n'
+        (root / 'app.js').write_text(app, encoding='utf-8')
+        v = hashlib.sha1(app.encode()).hexdigest()[:8]
+        return VLIBS.replace('<script src', '<script defer src') + '<script defer src="app.js?v=%s"></script>\n' % v, '<div id="root"></div>\n' + extra
     if c:
-        return LIBS, '<div id="root"></div>\n<script>' + c[0] + '</script>\n' + extra + '<script>\n(function (React, THREE_UMD) {\n  try {\n' + c[1] + '\n    ReactDOM.createRoot(document.getElementById(\'root\')).render(React.createElement(window.__App));\n  } catch (e) {\n    ' + ERR + '\n  }\n})(window.React, window.THREE);\n</script>\n'
+        return (VLIBS if split else LIBS), '<div id="root"></div>\n<script>' + c[0] + '</script>\n' + extra + '<script>\n(function (React, THREE_UMD) {\n  try {\n' + c[1] + '\n    ReactDOM.createRoot(document.getElementById(\'root\')).render(React.createElement(window.__App));\n  } catch (e) {\n    ' + ERR + '\n  }\n})(window.React, window.THREE);\n</script>\n'
     return LIBS + '<script src="https://unpkg.com/@babel/standalone@7.26.4/babel.min.js"></script>\n', '<div id="root"></div>\n<script type="text/plain" id="soto-src">' + src + '</script>\n' + extra + '''<script>
 (function () {
   try {
@@ -73,7 +138,7 @@ def body(extra='', split=False):
 '''
 
 STYLE = '<style>html,body{margin:0;height:100%;background:#0b0a0f;color:#f1eff5;color-scheme:dark}#root{height:100%}</style>\n'
-libs, bd = body(split=True)
+libs, bd = body(SW, split=True)
 page = '''<!doctype html>
 <html lang="it">
 <head>
@@ -83,6 +148,8 @@ page = '''<!doctype html>
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <meta name="description" content="SOTO WAS HERE: mappa pixel dell'Europa e diorami 3D di Genova, Lione, Mantova e Marsiglia.">
 ''' + STYLE + libs + '</head>\n<body>\n' + bd + '</body>\n</html>\n'
 (root / 'index.html').write_text(page, encoding='utf-8')

@@ -292,3 +292,13 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 - [x] Artifact e sito allineati (18 punti), 17 foto raggiungibili, 4 città senza errori sul sito pubblico; fotogramma 12–16 ms sul computer di Alessio
 - [x] Stabilità in locale: giro completo delle città, caccia completa a Mantova, inglese, «Ricomincia»: tutto regolare
 - [x] Corretto: con «Cerca qui» un punto trovato porta con sé quelli dello stesso gruppo (entro 35 m), così il marcatore unico non svela punti ancora da trovare
+
+## Caricamento più veloce su telefono (11 dicembre)
+- [x] Dati delle città in forma compatta (`data/*.bin`): da scaricare 3,1 MB → 1,5 MB in tutto (Marsiglia 0,95 → 0,44 MB). Controllato che diano esattamente le stesse mappe di prima
+- [x] Pagina iniziale più leggera: mappe di riserva e anteprime della home tolte dalla pagina (si scaricano solo se servono; sul telefono le anteprime non si scaricano affatto)
+- [x] Librerie servite dal sito stesso (`vendor/`), niente collegamenti a server esterni; codice in `app.js` con la versione nel nome
+- [x] Service worker (`sw.js`): alla seconda visita librerie, codice, dati delle città e caratteri arrivano dal telefono. La pagina e i punti si chiedono sempre prima alla rete, quindi gli aggiornamenti si vedono subito; le foto si aggiornano in sottofondo
+- [x] Calcoli più rapidi nella costruzione della città; niente attese sulla compilazione grafica
+- [x] Misurato a misura di telefono (CPU 4 volte più lenta, rete 4G lenta): home pronta 4,0 → 2,6 s; Marsiglia pronta 11,6 → 8,0 s; scaricati 1,5 MB → 0,75 MB. Seconda visita: home 0,9 s, Marsiglia 5,4 s, nulla da scaricare
+- [x] Prove in locale: stabilità e caccia, schede e gruppi, link diretto, Cerca qui, etichette, anteprime al passaggio del mouse, artifact su claude.ai
+- [ ] Non provato su un telefono vero. Resta da accelerare la costruzione 3D della città (circa metà del tempo sui telefoni)
