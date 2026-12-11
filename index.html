@@ -6966,7 +6966,9 @@ class SotoWasHere extends React.Component {
         const w = this.pos(p);
         return Math.hypot(w.x - T.x, w.z - T.z) / wm;
       };
-    const hit = pts.filter(p => dm(p) <= R),
+    // un punto trovato porta con se quelli dello stesso gruppo (entro 35 m): il marcatore unico non deve svelare quelli ancora nascosti
+    const near35 = (a, b) => Math.hypot((a.lat - b.lat) * 111320, (a.lon - b.lon) * 111320 * Math.cos(a.lat * Math.PI / 180)) < 35;
+    const hit = (h => pts.filter(q => h.some(p => p === q || near35(p, q))))(pts.filter(p => dm(p) <= R)),
       fresh = hit.filter(p => this.state.found.indexOf(p.id) < 0),
       left = pts.filter(p => this.state.found.indexOf(p.id) < 0),
       near = left.some(p => dm(p) <= 300);

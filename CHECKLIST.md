@@ -287,3 +287,8 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 - [ ] Animazione dell'anello non verificabile nel browser di prova (troppo lento): da guardare sul computer vero
 - [x] Suggerimento in basso aggiornato: «Avvicinati molto o usa Cerca qui per scoprire i punti» (anche in inglese)
 - [x] Etichette dei luoghi: non compaiono più sotto pannello della città, colonne dei pulsanti e «Cerca qui», né tagliate dal bordo dello schermo. Provato in locale su telefono e computer: zero etichette coperte o tagliate
+
+## Check periodico (11 dicembre)
+- [x] Artifact e sito allineati (18 punti), 17 foto raggiungibili, 4 città senza errori sul sito pubblico; fotogramma 12–16 ms sul computer di Alessio
+- [x] Stabilità in locale: giro completo delle città, caccia completa a Mantova, inglese, «Ricomincia»: tutto regolare
+- [x] Corretto: con «Cerca qui» un punto trovato porta con sé quelli dello stesso gruppo (entro 35 m), così il marcatore unico non svela punti ancora da trovare

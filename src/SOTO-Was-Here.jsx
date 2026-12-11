@@ -2644,7 +2644,9 @@ class SotoWasHere extends React.Component {
     const c0 = e.screenOf(T.x, T.z); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     for (let i = 0; i < 24; i++) { const an = (i / 24) * Math.PI * 2, q = e.screenOf(T.x + Math.cos(an) * R * wm, T.z + Math.sin(an) * R * wm); if (!q) continue; x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
     const pts = this.state.points.filter((p) => p.city === this.state.city && p.status === 'published' && p.lat != null), dm = (p) => { const w = this.pos(p); return Math.hypot(w.x - T.x, w.z - T.z) / wm; };
-    const hit = pts.filter((p) => dm(p) <= R), fresh = hit.filter((p) => this.state.found.indexOf(p.id) < 0), left = pts.filter((p) => this.state.found.indexOf(p.id) < 0), near = left.some((p) => dm(p) <= 300);
+    // un punto trovato porta con se quelli dello stesso gruppo (entro 35 m): il marcatore unico non deve svelare quelli ancora nascosti
+    const near35 = (a, b) => Math.hypot((a.lat - b.lat) * 111320, (a.lon - b.lon) * 111320 * Math.cos((a.lat * Math.PI) / 180)) < 35;
+    const hit = ((h) => pts.filter((q) => h.some((p) => p === q || near35(p, q))))(pts.filter((p) => dm(p) <= R)), fresh = hit.filter((p) => this.state.found.indexOf(p.id) < 0), left = pts.filter((p) => this.state.found.indexOf(p.id) < 0), near = left.some((p) => dm(p) <= 300);
     this.scanning = true; clearTimeout(this.scanT);
     this.setState({ scanMsg: null, scan: c0 ? { k, x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 } : null });
     this.scanT = setTimeout(() => {
