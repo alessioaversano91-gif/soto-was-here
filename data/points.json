@@ -85,6 +85,27 @@
  },
  {
   "city": "mantova",
+  "date": "2024-05-23",
+  "id": "pmxqlhzvoakyz",
+  "lat": 45.165431,
+  "lon": 10.808258,
+  "member": "soto",
+  "members": [
+   "soto"
+  ],
+  "photo": "data/photos/pmxqlhzvoakyz.jpg?v=89ba2489",
+  "status": "published",
+  "text": {
+   "en": "",
+   "it": "Official Banner"
+  },
+  "title": {
+   "en": "",
+   "it": "TEX24 Estate Italiana"
+  }
+ },
+ {
+  "city": "mantova",
   "date": "2024-06-07",
   "id": "pmwv1t2r3pi4s",
   "lat": 45.156166,
