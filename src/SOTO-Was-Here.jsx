@@ -61,7 +61,7 @@ window.SOTO_EURO = { nx: 440, ny: 280, lon0: -12, lat1: 62, W: 0.1, r: "0z0z0z0P
   };
 
   function mat(c, e, extra) {
-    const m = new THREE.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, extra || {}));
+    const m = new THREE.MeshLambertMaterial(Object.assign({ color: c }, extra || {})); // flatShading non esiste nei materiali Lambert: toglierlo evita un avviso per ogni pezzo
     if (e) { m.emissive = new THREE.Color(c); m.emissiveIntensity = e; }
     return m;
   }
@@ -299,7 +299,7 @@ window.SOTO_EURO = { nx: 440, ny: 280, lon0: -12, lat1: 62, W: 0.1, r: "0z0z0z0P
       if (!b.length) return; const N = b.length / 6, P = new Float32Array(N * 3), Cc = new Float32Array(N * 3);
       for (let k = 0; k < N; k++) { P[k * 3] = b[k * 6]; P[k * 3 + 1] = b[k * 6 + 1]; P[k * 3 + 2] = b[k * 6 + 2]; Cc[k * 3] = b[k * 6 + 3]; Cc[k * 3 + 1] = b[k * 6 + 4]; Cc[k * 3 + 2] = b[k * 6 + 5]; }
       const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(P, 3)); ge.setAttribute('color', new THREE.BufferAttribute(Cc, 3)); ge.computeVertexNormals();
-      const me = new THREE.Mesh(ge, litLM(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }))); me.castShadow = !n; me.receiveShadow = true; lg.add(me);
+      const me = new THREE.Mesh(ge, litLM(new THREE.MeshLambertMaterial({ vertexColors: true }))); me.castShadow = !n; me.receiveShadow = true; lg.add(me);
     });
   }
   const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
@@ -822,8 +822,10 @@ window.SOTO_EURO = { nx: 440, ny: 280, lon0: -12, lat1: 62, W: 0.1, r: "0z0z0z0P
       const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
       N[a] += nx; N[a + 1] += ny; N[a + 2] += nz; N[b] += nx; N[b + 1] += ny; N[b + 2] += nz; N[c] += nx; N[c + 1] += ny; N[c + 2] += nz;
     }
-    for (let k = 0; k < N.length; k += 3) { const l = Math.sqrt(N[k] * N[k] + N[k + 1] * N[k + 1] + N[k + 2] * N[k + 2]) || 1; N[k] /= l; N[k + 1] /= l; N[k + 2] /= l; }
-    geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+    // normali in 1 byte per componente invece di 4: stessa luce, un quarto dei dati da mandare alla scheda grafica
+    const N8 = new Int8Array(N.length);
+    for (let k = 0; k < N.length; k += 3) { const l = 127 / (Math.sqrt(N[k] * N[k] + N[k + 1] * N[k + 1] + N[k + 2] * N[k + 2]) || 1); N8[k] = Math.round(N[k] * l); N8[k + 1] = Math.round(N[k + 1] * l); N8[k + 2] = Math.round(N[k + 2] * l); }
+    geo.setAttribute('normal', new THREE.BufferAttribute(N8, 3, true));
   }
   function inst(geo, material, list, fn) {
     const m = new THREE.InstancedMesh(geo, material, Math.max(1, list.length));
@@ -1495,7 +1497,7 @@ window.SOTO_EURO = { nx: 440, ny: 280, lon0: -12, lat1: 62, W: 0.1, r: "0z0z0z0P
       const m = new THREE.Mesh(geo, shadeW(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'ground', 1 / cs)); m.castShadow = m.receiveShadow = true; return m;
     };
     // Edifici con il contorno reale: un'unica mesh estrusa, con cortili, tetti a falde sulle piante semplici e tetti piani sulle altre.
-    const fpMesh = () => {
+    const fpMesh = function* () {
       const D = G.fp, sxm = (NX * cs) / G.fpW, szm = (NZ * cs) / G.fpH, hU = wpm * 2, pitch = 5 * wpm, col = new THREE.Color();
       let PT = 0; for (let q = 0; q < D.length;) { const nr = D[q + 1]; q += 2; for (let a = 0; a < nr; a++) { PT += D[q]; q += 1 + D[q] * 2; } }
       const P = new Float32Array(PT * 30), Cc = new Uint8Array(PT * 30), AW = new Float32Array(PT * 40), IX = new Uint32Array(PT * 21); let nv = 0, ni = 0;
@@ -1509,7 +1511,9 @@ window.SOTO_EURO = { nx: 440, ny: 280, lon0: -12, lat1: 62, W: 0.1, r: "0z0z0z0P
       const inset = (R, d) => R.map((pt, a) => { const A = R[(a + R.length - 1) % R.length], Bp = R[(a + 1) % R.length]; let x1 = pt[0] - A[0], z1 = pt[1] - A[1], x2 = Bp[0] - pt[0], z2 = Bp[1] - pt[1]; const l1 = hyp(x1, z1) || 1, l2 = hyp(x2, z2) || 1; x1 /= l1; z1 /= l1; x2 /= l2; z2 /= l2; const k = d / Math.max(0.35, 1 + x1 * x2 + z1 * z2); return [pt[0] + (z1 + z2) * k, pt[1] - (x1 + x2) * k]; });
       const flatTop = (RS, y, kind, sdv) => { const base = nv, cont = RS[0].map((pt) => new THREE.Vector2(pt[0], pt[1])), holes = RS.slice(1).map((R) => R.map((pt) => new THREE.Vector2(pt[0], pt[1]))); RS.forEach((R) => R.forEach((pt) => V(pt[0], y, pt[1], (pt[0] - ox) / wpm, (pt[1] - oz) / wpm, sdv || 0, kind))); THREE.ShapeUtils.triangulateShape(cont, holes).forEach((f) => { const a = base + f[0], b = base + f[1], c2 = base + f[2], up = (P[b * 3 + 2] - P[a * 3 + 2]) * (P[c2 * 3] - P[a * 3]) - (P[b * 3] - P[a * 3]) * (P[c2 * 3 + 2] - P[a * 3 + 2]); if (up >= 0) tri(a, b, c2); else tri(a, c2, b); }); };
       const chP = coarse ? 0.12 : 0.3;
+      let tS = performance.now();
       for (let q = 0; q < D.length;) {
+        if (performance.now() - tS > 40) { yield 0; tS = performance.now(); } // pausa breve: la pagina non si blocca
         const hm = D[q], nr = D[q + 1]; q += 2; const rings = [];
         for (let a = 0; a < nr; a++) { const n = D[q++], R = []; for (let b = 0; b < n; b++) { R.push([ox + D[q] * sxm, oz + D[q + 1] * szm]); q += 2; } rings.push(R); }
         rings.forEach((R, rn) => { let a2 = 0; for (let a = 0; a < R.length; a++) { const A = R[a], Bp = R[(a + 1) % R.length]; a2 += A[0] * Bp[1] - Bp[0] * A[1]; } if (a2 > 0 === (rn === 0)) R.reverse(); });
@@ -1581,14 +1585,14 @@ window.SOTO_EURO = { nx: 440, ny: 280, lon0: -12, lat1: 62, W: 0.1, r: "0z0z0z0P
         for (let j = Math.max(0, j0); j <= Math.min(NZ - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(NX - 1, i1); i++) if (pip(ox + (i + 0.5) * cs, oz + (j + 0.5) * cs, O)) { const k = j * NX + i; if (tp > top[k]) top[k] = tp; }
       }
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(P.slice(0, nv * 3), 3)); geo.setAttribute('color', new THREE.BufferAttribute(Cc.slice(0, nv * 3), 3, true)); geo.setAttribute('aW', new THREE.BufferAttribute(AW.slice(0, nv * 4), 4));
-      geo.setIndex(new THREE.BufferAttribute(IX.slice(0, ni), 1)); fastNormals(geo);
+      geo.setAttribute('position', new THREE.BufferAttribute(P.subarray(0, nv * 3), 3)); geo.setAttribute('color', new THREE.BufferAttribute(Cc.subarray(0, nv * 3), 3, true)); geo.setAttribute('aW', new THREE.BufferAttribute(AW.subarray(0, nv * 4), 4));
+      geo.setIndex(new THREE.BufferAttribute(IX.subarray(0, ni), 1)); fastNormals(geo);
       const m = new THREE.Mesh(geo, shadeFp(new THREE.MeshLambertMaterial({ vertexColors: true }), { genova: '#3d6b50', lione: '#8a8f98', mantova: '#56604a', marsiglia: '#5f8fa8' }[id])); m.castShadow = m.receiveShadow = true; m.userData.smokeAt = smokeAt; m.userData.pitch = pitch; return m;
     };
     const isWk = (k) => G.t[k] === 'w' || G.t[k] === 'x';
     const terrM = FP ? landMesh() : inst(B(1, 1, 1), shade(white(), 'terr'), terr, (o, [x, z, y, c, pk], col) => { o.position.set(x, (y + BOT) / 2, z); o.scale.set(cs, y - BOT, cs); tcol(col, c, pk); });
     mark('terreno'); yield 2;
-    const fpM = FP ? fpMesh() : null; mark('edifici'); yield 3;
+    const fpM = FP ? yield* fpMesh() : null; mark('edifici'); yield 3;
     // Strade con il tracciato reale: nastri continui appoggiati al terreno.
     const routes = [], rLamps = [];
     const peop = [], railRoutes = [];
@@ -1682,7 +1686,7 @@ window.SOTO_EURO = { nx: 440, ny: 280, lon0: -12, lat1: 62, W: 0.1, r: "0z0z0z0P
         }
         if (R3.length >= 12) routes.push({ P: R3, hw });
       });
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P.slice(0, nv * 3), 3)); geo.setAttribute('color', new THREE.BufferAttribute(Cc.slice(0, nv * 3), 3, true)); geo.setAttribute('aR', new THREE.BufferAttribute(AR.slice(0, nv * 4), 4)); geo.setIndex(new THREE.BufferAttribute(IX.slice(0, ni), 1)); fastNormals(geo);
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P.subarray(0, nv * 3), 3)); geo.setAttribute('color', new THREE.BufferAttribute(Cc.subarray(0, nv * 3), 3, true)); geo.setAttribute('aR', new THREE.BufferAttribute(AR.subarray(0, nv * 4), 4)); geo.setIndex(new THREE.BufferAttribute(IX.subarray(0, ni), 1)); fastNormals(geo);
       const mt = shadeW(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 'road', 1 / cs), ob = mt.onBeforeCompile;
       // Segnaletica, lastricato, cordoli e rappezzi: disegnati dal materiale, compaiono solo da vicino.
       mt.onBeforeCompile = (sh) => {
@@ -1849,7 +1853,7 @@ window.SOTO_EURO = { nx: 440, ny: 280, lon0: -12, lat1: 62, W: 0.1, r: "0z0z0z0P
     if (peop.length) { const PC = ['#e9dcc0', '#d24b3a', '#3f78c4', '#2a2630', '#e0b23a', '#7b6cf6', '#f1eff5']; det.add(quiet(inst(B(1, 1, 1), white(), coarse ? peop.filter((q, n) => n % 2 === 0) : peop, (o, [x, y, z], col) => { o.position.set(x, y + cs * 0.1, z); o.scale.set(cs * 0.055, cs * 0.17, cs * 0.055); col.set(PC[(r() * PC.length) | 0]); }))); }
     det.add(quiet(inst(B(1, 1, 1), white(), marks, (o, [x, y, z, sx, sz, c], col) => { o.position.set(x, y + 0.004, z); o.scale.set(sx, 0.008, sz); col.set(c); })));
     det.add(quiet(inst(B(1, 1, 1), white(), lamps, (o, [x, y, z], col) => { o.position.set(x, y + cs * 0.3, z); o.scale.set(cs * 0.06, cs * 0.6, cs * 0.06); col.set('#2a2436'); })));
-    const lampMat = new THREE.MeshLambertMaterial({ color: '#cfc8d6', emissive: '#ffc35e', emissiveIntensity: 0.3, flatShading: true });
+    const lampMat = new THREE.MeshLambertMaterial({ color: '#cfc8d6', emissive: '#ffc35e', emissiveIntensity: 0.3 });
     det.add(quiet(inst(B(1, 1, 1), lampMat, lamps, (o, [x, y, z], col) => { o.position.set(x, y + cs * 0.64, z); o.scale.setScalar(cs * 0.16); col.set('#ffffff'); })));
     const poolMat = new THREE.MeshBasicMaterial({ color: '#ffae52', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
     const poolG = new THREE.CircleGeometry(1, 10); poolG.rotateX(-Math.PI / 2);
@@ -2195,7 +2199,7 @@ window.SOTO_EURO = { nx: 440, ny: 280, lon0: -12, lat1: 62, W: 0.1, r: "0z0z0z0P
       const sk = (this.sizeK = c.sizeK || 1), hw = (c.half || 20) * 1.04, sc = this.sun.shadow.camera;
       Object.assign(sc, { left: -hw, right: hw, top: hw, bottom: -hw, far: 80 * sk }); sc.updateProjectionMatrix(); this.sun.shadow.normalBias = c.winU ? ((2 * hw) / this.sun.shadow.mapSize.x) * 1.6 : 0; this.sun.shadow.bias = c.winU ? -0.0005 : 0;
       this.controls.maxDistance = 85 * sk; this.controls.minDistance = c.winU ? 2.5 : 4; this.lit = false; this.applyOpts(); this.shDirty = 200;
-      c.group.scale.y = 0.01; this.grow = { t0: performance.now() };
+      c.group.scale.y = 0.01; this.grow = { t0: null }; // la crescita parte al primo fotogramma visibile (la citta puo essere pronta prima)
       this.controls.target.set(0, 0, 0);
       this.camera.position.copy(DIR0().multiplyScalar(this.baseDist() * 1.5)).add(new THREE.Vector3(0, 10, 0));
       this.resetView(1700);
@@ -2243,7 +2247,7 @@ window.SOTO_EURO = { nx: 440, ny: 280, lon0: -12, lat1: 62, W: 0.1, r: "0z0z0z0P
     frame() {
       const t = performance.now();
       if (this.view === 'city' && this.city) {
-        if (this.grow) { const k = Math.min(1, (t - this.grow.t0) / 1000); this.city.group.scale.y = Math.max(0.01, back(k)); if (k >= 1) { this.city.group.scale.y = 1; this.grow = null; } }
+        if (this.grow) { if (this.grow.t0 === null) this.grow.t0 = t; const k = Math.min(1, (t - this.grow.t0) / 1000); this.city.group.scale.y = Math.max(0.01, back(k)); if (k >= 1) { this.city.group.scale.y = 1; this.grow = null; } }
         if (this.fly) {
           const f = this.fly, k = Math.min(1, (t - f.t0) / f.dur), e = ease(k);
           this.controls.target.lerpVectors(f.fT, f.tT, e); this.camera.position.lerpVectors(f.fP, f.tP, e);
@@ -2644,6 +2648,7 @@ class SotoWasHere extends React.Component {
   blank() { return { id: null, city: this.state.city, member: 'albi', members: ['albi'], titleIt: '', titleEn: '', textIt: '', textEn: '', date: new Date().toISOString().slice(0, 10), photo: '', photoFile: null, status: 'draft', x: null, z: null }; }
   enterCity(id) {
     if (SotoEngine.prefetch) SotoEngine.prefetch(id); // i dati della citta partono subito, mentre la mappa si ingrandisce
+    if (this.eng && this.state.view === 'home') this.eng.setCity(id); // e anche la costruzione: l'animazione della mappa non ne risente
     const go = () => this.setState({ view: 'city', city: id, sel: null, draft: null, filter: null });
     const eu = this.euroRef.current, ct = this.cityRef.current, root = this.rootRef.current, pin = root && root.querySelector('[data-lon="' + (CITIES.find((c) => c.id === id) || {}).lon + '"]');
     if (this.state.view !== 'home' || !eu || !pin || (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches)) { go(); return; }

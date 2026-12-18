@@ -308,3 +308,13 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 - [x] Stabilità in locale: giro delle città, memoria stabile, inglese e «Ricomincia» regolari; il nuovo punto di Mantova si scopre avvicinandosi
 - [ ] Memoria sul telefono (sw.js): il file è a posto e funziona in Chrome in locale, ma il browser integrato dell'app Claude oggi rifiuta di attivarla. Da verificare su un telefono vero
 - [ ] Editor nell'artifact: il pulsante che scarica i dati in un file non fa nulla nel visualizzatore di claude.ai (non serve per pubblicare i punti)
+
+## Costruzione 3D più veloce (18 dicembre)
+- [x] La costruzione della città parte già al clic, mentre la mappa dell'Europa si ingrandisce (prima aspettava la fine dell'animazione: 0,6 s)
+- [x] Gli edifici si costruiscono a pezzi da ~40 ms: la pagina non si blocca più per oltre un secondo sui telefoni (fotogrammi durante la costruzione: da ~50 a ~95)
+- [x] Tolta un'opzione che i materiali ignoravano ma che produceva ~500 avvisi nascosti per ogni città aperta
+- [x] Niente copie dei grandi blocchi di dati degli edifici e delle strade; normali in forma compatta (un quarto dei dati): meno memoria e meno dati da passare alla scheda grafica. Memoria della pagina dopo il giro delle città: ~185 MB (prima 215–420)
+- [x] Misurato a misura di telefono (CPU 4 volte più lenta): costruzione di Marsiglia 3,2–3,5 s → 2,4–2,7 s; dal clic alla città visibile 4,7–5,2 s → 4,1–4,6 s
+- [x] Aspetto invariato: immagini prima/dopo nella stessa inquadratura a Marsiglia e Lione con differenze minori di quelle tra due aperture della versione vecchia (acqua e sole si muovono)
+- [x] Prove in locale: stabilità e caccia, schede e gruppi, link diretto, Cerca qui, etichette, nuovo punto di Mantova, artifact su claude.ai
+- [ ] Non provato su un telefono vero. Il grosso rimasto sono gli edifici (circa 1,7 milioni di vertici a Marsiglia)

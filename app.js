@@ -141,9 +141,8 @@ window.SOTO_EURO = {
   };
   function mat(c, e, extra) {
     const m = new THREE.MeshLambertMaterial(Object.assign({
-      color: c,
-      flatShading: true
-    }, extra || {}));
+      color: c
+    }, extra || {})); // flatShading non esiste nei materiali Lambert: toglierlo evita un avviso per ogni pezzo
     if (e) {
       m.emissive = new THREE.Color(c);
       m.emissiveIntensity = e;
@@ -463,8 +462,7 @@ window.SOTO_EURO = {
       ge.setAttribute('color', new THREE.BufferAttribute(Cc, 3));
       ge.computeVertexNormals();
       const me = new THREE.Mesh(ge, litLM(new THREE.MeshLambertMaterial({
-        vertexColors: true,
-        flatShading: true
+        vertexColors: true
       })));
       me.castShadow = !n;
       me.receiveShadow = true;
@@ -1760,13 +1758,15 @@ window.SOTO_EURO = {
       N[c + 1] += ny;
       N[c + 2] += nz;
     }
+    // normali in 1 byte per componente invece di 4: stessa luce, un quarto dei dati da mandare alla scheda grafica
+    const N8 = new Int8Array(N.length);
     for (let k = 0; k < N.length; k += 3) {
-      const l = Math.sqrt(N[k] * N[k] + N[k + 1] * N[k + 1] + N[k + 2] * N[k + 2]) || 1;
-      N[k] /= l;
-      N[k + 1] /= l;
-      N[k + 2] /= l;
+      const l = 127 / (Math.sqrt(N[k] * N[k] + N[k + 1] * N[k + 1] + N[k + 2] * N[k + 2]) || 1);
+      N8[k] = Math.round(N[k] * l);
+      N8[k + 1] = Math.round(N[k + 1] * l);
+      N8[k + 2] = Math.round(N[k + 2] * l);
     }
-    geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(N8, 3, true));
   }
   function inst(geo, material, list, fn) {
     const m = new THREE.InstancedMesh(geo, material, Math.max(1, list.length));
@@ -3356,7 +3356,7 @@ window.SOTO_EURO = {
       return m;
     };
     // Edifici con il contorno reale: un'unica mesh estrusa, con cortili, tetti a falde sulle piante semplici e tetti piani sulle altre.
-    const fpMesh = () => {
+    const fpMesh = function* () {
       const D = G.fp,
         sxm = NX * cs / G.fpW,
         szm = NZ * cs / G.fpH,
@@ -3453,7 +3453,12 @@ window.SOTO_EURO = {
         });
       };
       const chP = coarse ? 0.12 : 0.3;
+      let tS = performance.now();
       for (let q = 0; q < D.length;) {
+        if (performance.now() - tS > 40) {
+          yield 0;
+          tS = performance.now();
+        } // pausa breve: la pagina non si blocca
         const hm = D[q],
           nr = D[q + 1];
         q += 2;
@@ -3706,10 +3711,10 @@ window.SOTO_EURO = {
         }
       }
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(P.slice(0, nv * 3), 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(Cc.slice(0, nv * 3), 3, true));
-      geo.setAttribute('aW', new THREE.BufferAttribute(AW.slice(0, nv * 4), 4));
-      geo.setIndex(new THREE.BufferAttribute(IX.slice(0, ni), 1));
+      geo.setAttribute('position', new THREE.BufferAttribute(P.subarray(0, nv * 3), 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(Cc.subarray(0, nv * 3), 3, true));
+      geo.setAttribute('aW', new THREE.BufferAttribute(AW.subarray(0, nv * 4), 4));
+      geo.setIndex(new THREE.BufferAttribute(IX.subarray(0, ni), 1));
       fastNormals(geo);
       const m = new THREE.Mesh(geo, shadeFp(new THREE.MeshLambertMaterial({
         vertexColors: true
@@ -3732,7 +3737,7 @@ window.SOTO_EURO = {
     });
     mark('terreno');
     yield 2;
-    const fpM = FP ? fpMesh() : null;
+    const fpM = FP ? yield* fpMesh() : null;
     mark('edifici');
     yield 3;
     // Strade con il tracciato reale: nastri continui appoggiati al terreno.
@@ -4103,10 +4108,10 @@ window.SOTO_EURO = {
         });
       });
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(P.slice(0, nv * 3), 3));
-      geo.setAttribute('color', new THREE.BufferAttribute(Cc.slice(0, nv * 3), 3, true));
-      geo.setAttribute('aR', new THREE.BufferAttribute(AR.slice(0, nv * 4), 4));
-      geo.setIndex(new THREE.BufferAttribute(IX.slice(0, ni), 1));
+      geo.setAttribute('position', new THREE.BufferAttribute(P.subarray(0, nv * 3), 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(Cc.subarray(0, nv * 3), 3, true));
+      geo.setAttribute('aR', new THREE.BufferAttribute(AR.subarray(0, nv * 4), 4));
+      geo.setIndex(new THREE.BufferAttribute(IX.subarray(0, ni), 1));
       fastNormals(geo);
       const mt = shadeW(new THREE.MeshLambertMaterial({
           vertexColors: true,
@@ -4611,8 +4616,7 @@ window.SOTO_EURO = {
     const lampMat = new THREE.MeshLambertMaterial({
       color: '#cfc8d6',
       emissive: '#ffc35e',
-      emissiveIntensity: 0.3,
-      flatShading: true
+      emissiveIntensity: 0.3
     });
     det.add(quiet(inst(B(1, 1, 1), lampMat, lamps, (o, [x, y, z], col) => {
       o.position.set(x, y + cs * 0.64, z);
@@ -5770,8 +5774,8 @@ window.SOTO_EURO = {
       this.shDirty = 200;
       c.group.scale.y = 0.01;
       this.grow = {
-        t0: performance.now()
-      };
+        t0: null
+      }; // la crescita parte al primo fotogramma visibile (la citta puo essere pronta prima)
       this.controls.target.set(0, 0, 0);
       this.camera.position.copy(DIR0().multiplyScalar(this.baseDist() * 1.5)).add(new THREE.Vector3(0, 10, 0));
       this.resetView(1700);
@@ -5854,6 +5858,7 @@ window.SOTO_EURO = {
       const t = performance.now();
       if (this.view === 'city' && this.city) {
         if (this.grow) {
+          if (this.grow.t0 === null) this.grow.t0 = t;
           const k = Math.min(1, (t - this.grow.t0) / 1000);
           this.city.group.scale.y = Math.max(0.01, back(k));
           if (k >= 1) {
@@ -6915,6 +6920,7 @@ class SotoWasHere extends React.Component {
   }
   enterCity(id) {
     if (SotoEngine.prefetch) SotoEngine.prefetch(id); // i dati della citta partono subito, mentre la mappa si ingrandisce
+    if (this.eng && this.state.view === 'home') this.eng.setCity(id); // e anche la costruzione: l'animazione della mappa non ne risente
     const go = () => this.setState({
       view: 'city',
       city: id,
