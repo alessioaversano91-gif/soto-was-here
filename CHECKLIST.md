@@ -302,3 +302,9 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 - [x] Misurato a misura di telefono (CPU 4 volte più lenta, rete 4G lenta): home pronta 4,0 → 2,6 s; Marsiglia pronta 11,6 → 8,0 s; scaricati 1,5 MB → 0,75 MB. Seconda visita: home 0,9 s, Marsiglia 5,4 s, nulla da scaricare
 - [x] Prove in locale: stabilità e caccia, schede e gruppi, link diretto, Cerca qui, etichette, anteprime al passaggio del mouse, artifact su claude.ai
 - [ ] Non provato su un telefono vero. Resta da accelerare la costruzione 3D della città (circa metà del tempo sui telefoni)
+
+## Check periodico (18 dicembre)
+- [x] Artifact e sito allineati: 19 punti (Marsiglia 12, Lione 4, Mantova 3), 18 foto raggiungibili, 4 città senza errori sul sito pubblico
+- [x] Stabilità in locale: giro delle città, memoria stabile, inglese e «Ricomincia» regolari; il nuovo punto di Mantova si scopre avvicinandosi
+- [ ] Memoria sul telefono (sw.js): il file è a posto e funziona in Chrome in locale, ma il browser integrato dell'app Claude oggi rifiuta di attivarla. Da verificare su un telefono vero
+- [ ] Editor nell'artifact: il pulsante che scarica i dati in un file non fa nulla nel visualizzatore di claude.ai (non serve per pubblicare i punti)
