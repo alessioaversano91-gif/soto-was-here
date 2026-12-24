@@ -318,3 +318,13 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 - [x] Aspetto invariato: immagini prima/dopo nella stessa inquadratura a Marsiglia e Lione con differenze minori di quelle tra due aperture della versione vecchia (acqua e sole si muovono)
 - [x] Prove in locale: stabilità e caccia, schede e gruppi, link diretto, Cerca qui, etichette, nuovo punto di Mantova, artifact su claude.ai
 - [ ] Non provato su un telefono vero. Il grosso rimasto sono gli edifici (circa 1,7 milioni di vertici a Marsiglia)
+
+## Ritocco agli edifici (24 dicembre) — in prova sull'artifact, non ancora sul sito
+- [x] Check: 19 punti allineati, 18 foto raggiungibili, 4 città senza errori sul sito pubblico
+- [x] Tetti in cotto di età diverse (scoloriti, bruni, con chiazze) invece di un solo arancione; ardesia di Genova invariata nel tono
+- [x] Ombre dentro le finestre, sotto gronde e balconi, orientate secondo il sole; qualche vetro prende il riflesso
+- [x] Finestre accese: di giorno circa 1 su 10, al tramonto circa 1 su 6; di notte come prima
+- [x] Bordi più morbidi: da lontano le finestre sfumano nella facciata invece di sfarfallare
+- [x] Solo materiale: nessuna geometria né dati in più (app.js +3 KB). Apertura di Marsiglia a misura di telefono invariata (circa 5 s, oscillazioni tra una prova e l'altra)
+- [x] Correzione: il calo di memoria segnato il 18 dicembre non è confermato. La misura oscilla tra ~185 e ~427 MB sia con la versione vecchia sia con la nuova
+- [ ] Fluidità su un telefono vero da provare (il disegno costa un po' di più per pixel)

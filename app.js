@@ -278,7 +278,10 @@ window.SOTO_EURO = {
     return m;
   }
   function shadeFp(m, shut) {
-    m.customProgramCacheKey = () => 'soto-fp';
+    m.customProgramCacheKey = () => 'soto-fp2';
+    m.extensions = {
+      derivatives: true
+    };
     m.onBeforeCompile = sh => {
       sh.uniforms.uWin = SOTO_U.uWin;
       sh.uniforms.uNight = SOTO_U.uNight;
@@ -289,8 +292,10 @@ window.SOTO_EURO = {
       sh.uniforms.uCl = SOTO_U.uCl;
       sh.uniforms.uT = SOTO_U.uT;
       sh.uniforms.uFine = SOTO_U.uFine;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aW;\nvarying vec4 vW;\nvarying vec2 vWc;').replace('#include <begin_vertex>', '#include <begin_vertex>\n        vW = aW; vWc = (modelMatrix * vec4(transformed, 1.0)).xz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWin;\nuniform float uNight;\nuniform vec3 uShut;\nuniform vec3 uSky;\nuniform float uT;\nuniform float uFine;\nvarying vec4 vW;\nvarying vec2 vWc;' + CLOUD + '\nfloat sBx(vec2 p, vec2 a, vec2 b) { return step(a.x, p.x) * step(p.x, b.x) * step(a.y, p.y) * step(p.y, b.y); }\nfloat sH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat sNz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(sH(i), sH(i + vec2(1.0, 0.0)), f.x), mix(sH(i + vec2(0.0, 1.0)), sH(i + vec2(1.0, 1.0)), f.x), f.y); }').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      sh.uniforms.uSunDir = SOTO_U.uSunDir;
+      sh.uniforms.uSunCol = SOTO_U.uSunCol;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aW;\nvarying vec4 vW;\nvarying vec2 vWc;\nvarying float vWy;\nvarying vec3 vWn;').replace('#include <begin_vertex>', '#include <begin_vertex>\n        vW = aW; vWn = normal; { vec4 q = modelMatrix * vec4(transformed, 1.0); vWc = q.xz; vWy = q.y; }');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWin;\nuniform float uNight;\nuniform vec3 uShut;\nuniform vec3 uSky;\nuniform float uT;\nuniform float uFine;\nuniform vec3 uSunDir;\nuniform vec3 uSunCol;\nvarying vec4 vW;\nvarying vec2 vWc;\nvarying float vWy;\nvarying vec3 vWn;' + CLOUD + '\nvec2 gW = vec2(0.0001);\nfloat sBx(vec2 p, vec2 a, vec2 b) { vec2 q = clamp((p - a) / gW + 0.5, 0.0, 1.0) * clamp((b - p) / gW + 0.5, 0.0, 1.0); return q.x * q.y; }\nfloat sH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat sNz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(sH(i), sH(i + vec2(1.0, 0.0)), f.x), mix(sH(i + vec2(0.0, 1.0)), sH(i + vec2(1.0, 1.0)), f.x), f.y); }').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       diffuseColor.rgb *= clSh(vWc);
       if (vW.w < 0.5) {
         // Facciata: tutto disegnato dal materiale (nessuna geometria in piu). Il dettaglio fine si accende solo da vicino.
@@ -298,7 +303,12 @@ window.SOTO_EURO = {
         vec2 sg = vW.xy, sf = fract(sg), sid = floor(sg);
         float gf = step(sg.y, 1.0), fl = 1.0 - gf, ab = step(0.0, sg.y), body = ab * step(sg.y, rows), old = step(sty, 1.5);
         float hw = sH(sid + bz * 17.0), h2 = sH(sid * 1.7 + bz * 91.0);
-        float lit = step(mix(0.5, 0.3, uNight), fract(sin(dot(sid + bz * 37.0, vec2(41.3, 289.1))) * 9173.3));
+        float lit = step(mix(0.84, 0.3, uNight), fract(sin(dot(sid + bz * 37.0, vec2(41.3, 289.1))) * 9173.3));
+        // Quanto e grande un piano sullo schermo: i bordi si ammorbidiscono e da lontano le finestre sfumano nella facciata invece di sfarfallare.
+        vec2 fw = fwidth(sg); gW = clamp(fw, 0.0001, 0.5); float far = smoothstep(0.32, 0.85, max(fw.x, fw.y));
+        // Sole rispetto alla facciata: da che lato arriva e quanto e alto, per le ombre dentro le finestre e sotto le gronde.
+        vec3 wn = normalize(vWn); float nds = dot(wn, uSunDir), sunK = smoothstep(0.02, 0.2, nds), inv = 0.085 / max(nds, 0.12);
+        vec2 shd = vec2(dot(vec2(wn.z, -wn.x), uSunDir.xz) * inv, uSunDir.y * inv);
         vec3 base = diffuseColor.rgb * (0.9 + 0.1 * step(0.25, sg.y)) * (0.74 + 0.26 * smoothstep(-0.3, 2.4, sg.y)), wall = base, em = vec3(0.0);
         if (uWin > 0.004) {
           wall *= 0.9 + 0.12 * sNz(sg * vec2(5.0, 7.0) + bz * 40.0) + 0.1 * sNz(sg * vec2(0.9, 0.6) + bz * 9.0);
@@ -332,7 +342,14 @@ window.SOTO_EURO = {
             wall = mix(wall, uShut * (1.0 - 0.22 * uFine * step(0.5, fract(sf.y * 10.0))), sh * 0.9);
           }
           vec3 glass = mix(vec3(0.06, 0.07, 0.11), uSky, 0.18 + 0.4 * wp.y + 0.14 * sNz(sg * 0.35 + bz * 3.0));
-          glass *= 1.0 - 0.45 * max(step(0.9, wp.y), step(wp.x, 0.07));
+          vec2 sz = hi - lo, sd2 = clamp(vec2(abs(shd.x), shd.y) / sz, 0.0, 0.6), se = gW / sz;
+          float jx = shd.x > 0.0 ? 1.0 - wp.x : wp.x, rec = max(1.0 - smoothstep(sd2.x - se.x, sd2.x + se.x, jx), 1.0 - smoothstep(sd2.y - se.y, sd2.y + se.y, 1.0 - wp.y));
+          rec = mix(0.6 * max(smoothstep(0.75, 1.0, wp.y), 1.0 - smoothstep(0.0, 0.12, min(wp.x, 1.0 - wp.x))), rec, sunK);
+          // Vetri: ognuno appena inclinato, qualcuno prende il sole.
+          vec3 vd = normalize(cameraPosition - vec3(vWc.x, vWy, vWc.y)), pn = normalize(wn + (vec3(hw, h2, fract(hw * 7.0 + h2)) - 0.5) * 0.16);
+          glass = mix(glass, uSky * 0.95, 0.35 * pow(1.0 - max(dot(pn, vd), 0.0), 3.0));
+          glass += uSunCol * 0.9 * pow(max(dot(pn, normalize(vd + uSunDir)), 0.0), 90.0) * (1.0 - rec) * sunK;
+          glass *= 1.0 - 0.62 * rec;
           float curt = (step(0.5, h2) * step(wp.x, 0.28) + step(0.75, h2) * step(0.72, wp.x)) * old;
           glass = mix(glass, vec3(0.6, 0.58, 0.54), curt * 0.5);
           float mul = sty < 0.5 ? max(step(abs(wp.x - 0.5), 0.06), step(abs(wp.y - 0.66), 0.04) * uFine) : sty < 1.5 ? max(step(abs(wp.x - 0.33), 0.03), step(abs(wp.x - 0.67), 0.03)) : sty < 2.5 ? max(step(abs(wp.x - 0.5), 0.035), step(wp.y, 0.16)) : step(0.5, fract(wp.x * 3.0)) * 0.0;
@@ -340,7 +357,7 @@ window.SOTO_EURO = {
           vec3 covC = sty < 0.5 ? uShut * (1.0 - 0.22 * uFine * step(0.5, fract(sf.y * 10.0))) : vec3(0.78, 0.77, 0.74) * (1.0 - 0.16 * uFine * step(0.5, fract(sf.y * 12.0)));
           vec3 lc = hw > 0.8 ? vec3(0.62, 0.76, 1.0) : hw > 0.45 ? vec3(1.0, 0.9, 0.72) : vec3(1.0, 0.72, 0.36);
           float litW = lit * (1.0 - cov) * (1.0 - 0.7 * mul);
-          wall = mix(wall, mix(mix(glass * (1.0 - lit), frameC, mul * 0.85), covC, cov), win);
+          wall = mix(wall, mix(mix(glass * (1.0 - lit), frameC * (1.0 - 0.4 * rec), mul * 0.85), covC * (1.0 - 0.25 * rec), cov), win);
           em += lc * (0.55 + 0.45 * h2) * win * litW * (1.0 - 0.35 * curt);
           // balcone alla francese: soletta e ringhiera
           float bx0 = lo.x - 0.14, bx1 = hi.x + 0.14, rail = sBx(sf, vec2(bx0, 0.03), vec2(bx1, 0.3)) * balc * act * max(max(step(0.5, fract(sf.x * 12.0)), 0.75 * (1.0 - uFine)), max(step(0.26, sf.y), step(sf.y, 0.06)));
@@ -371,11 +388,16 @@ window.SOTO_EURO = {
           wall = mix(wall, mix(gg * (1.0 - gl), frameC, step(abs(sf.x - 0.5), 0.015) * (1.0 - grate) * 0.8), gwin * gz);
           em += vec3(1.0, 0.8, 0.52) * gwin * gz * gl * 0.5;
           wall *= 1.0 - 0.3 * old * ab * step(0.95, sf.x) * step(0.8, sH(vec2(sid.x, bz * 77.0)));
+        float ev = rows - sg.y, el = clamp(shd.y * 4.0, 0.12, 0.6), tradK = 1.0 - step(0.5, sty);
+          wall *= 1.0 - body * (0.3 * tradK + 0.12 * (1.0 - tradK)) * mix(0.55 * (1.0 - smoothstep(0.0, 0.7, ev)), 1.0 - smoothstep(el - 0.05 - gW.y, el + 0.05 + gW.y, ev), sunK);
+          wall *= 1.0 - 0.3 * balc * act * sBx(sf, vec2(lo.x - 0.16, 0.86), vec2(hi.x + 0.16, 1.0));
+          wall = mix(wall, base * 0.8, far); em *= 1.0 - 0.45 * far;
         }
         diffuseColor.rgb = mix(base, wall, uWin);
         totalEmissiveRadiance += em * uWin * (0.75 + 0.7 * uNight) + vec3(1.0, 0.74, 0.38) * step(mix(0.9, 0.62, uNight), bz) * (1.0 - uWin) * max(0.0, mix(0.12, 0.3, uNight)) * (0.55 + 0.45 * step(0.5, fract(sg.y * 0.5)));
       } else if (vW.w < 1.5) {
         float ty = floor(vW.z + 0.0001), bz = (floor((vW.z - ty) * 256.0) + 0.5) / 256.0; vec2 rp = vW.xy;
+        { float lm = dot(diffuseColor.rgb, vec3(0.35, 0.5, 0.15)), wm = clamp((diffuseColor.r - diffuseColor.b) * 2.5, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, lm * vec3(1.34, 1.05, 0.84), wm * (0.25 + 0.35 * fract(bz * 47.0))) * (0.9 + 0.2 * fract(bz * 71.0)); }
         diffuseColor.rgb *= 0.9 + 0.2 * sNz(rp * 0.7 + bz * 50.0) * uWin;
         if (ty < 0.5) diffuseColor.rgb *= 1.0 - 0.1 * uWin * min(1.0, step(0.9, fract(rp.x / 4.0)) + step(0.9, fract(rp.y / 4.0)));
         else if (ty < 1.5) { vec2 tf = fract(rp / 1.5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.5, 0.4), 0.6 * uWin); diffuseColor.rgb *= 1.0 - 0.14 * uWin * min(1.0, step(0.88, tf.x) + step(0.88, tf.y)); }
@@ -383,12 +405,16 @@ window.SOTO_EURO = {
       } else if (vW.w > 1.5) {
         // Falde: tegole a file sfalsate, linea di gronda; lucernari sui tetti a padiglione, abbaini sulle mansarde.
         float rt = floor(vW.z + 0.0001), bz = (floor((vW.z - rt) * 256.0) + 0.5) / 256.0; vec2 ru = vW.xy;
+        float rK = 1.0 - smoothstep(0.45, 1.1, fwidth(ru.y * 5.0)), age = fract(bz * 47.0), lm = dot(diffuseColor.rgb, vec3(0.35, 0.5, 0.15)), wm = clamp((diffuseColor.r - diffuseColor.b) * 2.5, 0.0, 1.0);
+        // Coppi: ogni tetto ha la sua eta. Alcuni scoloriti dal sole, altri bruni, con chiazze.
+        diffuseColor.rgb = mix(diffuseColor.rgb, lm * mix(vec3(1.0), mix(vec3(1.42, 0.98, 0.72), vec3(1.3, 1.1, 0.9), age), wm), 0.3 + 0.38 * age) * (0.84 + 0.34 * fract(bz * 71.0));
+        diffuseColor.rgb *= 0.86 + 0.26 * sNz(ru * vec2(0.22, 2.2) + bz * 60.0);
         float tr = fract(ru.y * 5.0), tc = fract(ru.x / 0.9 + step(0.5, fract(ru.y * 2.5)) * 0.5);
-        diffuseColor.rgb *= 1.0 - uWin * (0.16 * smoothstep(0.7, 1.0, tr) + 0.08 * step(0.88, tc));
-        diffuseColor.rgb *= 0.94 + 0.12 * sH(floor(vec2(ru.x / 0.9, ru.y * 5.0)) + bz);
+        diffuseColor.rgb *= 1.0 - uWin * rK * (0.2 * smoothstep(0.6, 1.0, tr) + 0.09 * step(0.88, tc)); float colm = step(0.00001, fwidth(ru.y)); diffuseColor.rgb *= mix(0.82, 1.0 + 0.1 * uWin * rK * smoothstep(0.93, 1.0, ru.y), colm);
+        diffuseColor.rgb *= 1.0 + 0.16 * rK * (sH(floor(vec2(ru.x / 0.9, ru.y * 5.0)) + bz) - 0.5);
         diffuseColor.rgb *= 1.0 - 0.22 * uWin * step(ru.y, 0.07);
         if (uWin > 0.004) {
-          float C = rt > 0.5 ? 3.2 : 4.6, cid = floor(ru.x / C), hc = sH(vec2(cid, bz * 23.0)); vec2 cf = vec2(fract(ru.x / C), ru.y);
+          float C = rt > 0.5 ? 3.2 : 4.6, cid = floor(ru.x / C), hc = sH(vec2(cid, bz * 23.0)); vec2 cf = vec2(fract(ru.x / C), ru.y); gW = clamp(fwidth(vec2(ru.x / C, ru.y)), 0.0001, 0.5);
           float has = rt > 0.5 ? step(0.45, hc) * step(0.3, fract(bz * 11.0)) : step(0.62, hc) * step(0.55, fract(bz * 11.0));
           vec2 lo = rt > 0.5 ? vec2(0.3, 0.2) : vec2(0.38, 0.3), hi = rt > 0.5 ? vec2(0.7, 0.76) : vec2(0.62, 0.58), e = rt > 0.5 ? vec2(0.07, 0.08) : vec2(0.035, 0.035);
           float inW = sBx(cf, lo, hi) * has, fr = sBx(cf, lo - e, hi + e) * has - inW; vec2 wp = (cf - lo) / (hi - lo);
