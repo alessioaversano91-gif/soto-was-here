@@ -319,7 +319,7 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 - [x] Prove in locale: stabilità e caccia, schede e gruppi, link diretto, Cerca qui, etichette, nuovo punto di Mantova, artifact su claude.ai
 - [ ] Non provato su un telefono vero. Il grosso rimasto sono gli edifici (circa 1,7 milioni di vertici a Marsiglia)
 
-## Ritocco agli edifici (24 dicembre) — in prova sull'artifact, non ancora sul sito
+## Ritocco agli edifici (24 dicembre) — online dal 24 dicembre
 - [x] Check: 19 punti allineati, 18 foto raggiungibili, 4 città senza errori sul sito pubblico
 - [x] Tetti in cotto di età diverse (scoloriti, bruni, con chiazze) invece di un solo arancione; ardesia di Genova invariata nel tono
 - [x] Ombre dentro le finestre, sotto gronde e balconi, orientate secondo il sole; qualche vetro prende il riflesso
@@ -329,7 +329,7 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 - [x] Correzione: il calo di memoria segnato il 18 dicembre non è confermato. La misura oscilla tra ~185 e ~427 MB sia con la versione vecchia sia con la nuova
 - [ ] Fluidità su un telefono vero da provare (il disegno costa un po' di più per pixel)
 
-## Monumenti più realistici (24 dicembre) — in prova sull'artifact, non ancora sul sito
+## Monumenti più realistici (24 dicembre) — online dal 24 dicembre
 - [x] Tutti i monumenti delle 4 città: conci di pietra o mattoni, annerimenti, tegole, cupole a costoloni; cilindri e cupole senza sfaccettature
 - [x] Porte e finestre: da scatole nere ad aperture vere (arco tondo, a sesto acuto o dritto) con cornice, infissi, ombra dello strombo e portoni in legno; rosoni e orologi disegnati
 - [x] Tetti a falde al posto dei gradini piatti; Vélodrome ondulato; Luigi XIV a cavallo in Place Bellecour; statue dorate più curate
