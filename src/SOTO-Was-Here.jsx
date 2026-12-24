@@ -302,25 +302,140 @@ window.SOTO_EURO = { nx: 440, ny: 280, lon0: -12, lat1: 62, W: 0.1, r: "0z0z0z0P
     m.position.set(x, y, z); if (o.ry) m.rotation.y = o.ry;
     m.castShadow = !o.noShadow; m.receiveShadow = true; g.add(m); return m;
   }
-  // Unisce le parti fisse di un monumento in due sole mesh (con e senza ombra), per poter aggiungere dettagli senza appesantire.
-  // Di notte i monumenti sono illuminati dal basso con una luce calda.
+  // Materiale dei monumenti: conci di pietra o mattoni, tegole, cupole a costoloni, finestre ad arco con strombo e ombra, rosoni, orologi.
+  // Tutto disegnato dal materiale. Di notte i monumenti sono illuminati dal basso con una luce calda e le vetrate si accendono.
   function litLM(m) {
-    m.onBeforeCompile = (sh) => { sh.uniforms.uNight = SOTO_U.uNight; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n      totalEmissiveRadiance += mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.333))), 0.35) * vec3(1.0, 0.8, 0.56) * 0.44 * clamp(uNight, 0.0, 1.0);'); };
+    m.customProgramCacheKey = () => 'soto-lm' + (m.side === THREE.DoubleSide ? '2' : ''); m.extensions = { derivatives: true };
+    m.onBeforeCompile = (sh) => {
+      ['uNight', 'uSky', 'uSunDir', 'uSunCol', 'uCl', 'uT'].forEach((k) => { sh.uniforms[k] = SOTO_U[k]; });
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aK;\nattribute vec2 aT;\nvarying vec4 vK;\nvarying vec2 vT;\nvarying vec3 vNw;\nvarying vec3 vPw;').replace('#include <begin_vertex>', '#include <begin_vertex>\n        vK = aK; vT = aT; vNw = mat3(modelMatrix) * normal; vPw = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      uniform float uNight; uniform float uT; uniform vec3 uSky; uniform vec3 uSunDir; uniform vec3 uSunCol;
+      varying vec4 vK; varying vec2 vT; varying vec3 vNw; varying vec3 vPw;` + CLOUD + `
+      float mH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float mN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mH(i), mH(i + vec2(1.0, 0.0)), f.x), mix(mH(i + vec2(0.0, 1.0)), mH(i + vec2(1.0, 1.0)), f.x), f.y); }
+      // distanza dal bordo dell'apertura: 1 architrave dritto, 2 arco a tutto sesto, 3 arco a sesto acuto
+      float mD(vec2 p, float w, float h, float st) {
+        float x = abs(p.x), yc = st < 1.5 ? h : st < 2.5 ? h - w : h - 1.732 * w;
+        if (st > 1.5 && p.y > yc) return st < 2.5 ? length(vec2(x, p.y - yc)) - w : length(vec2(x + w, p.y - yc)) - 2.0 * w;
+        return max(x - w, max(-p.y, st < 1.5 ? p.y - h : -1.0));
+      }
+      vec3 mStain(vec2 p, float s) { float a = mH(floor(p) + s); return a < 0.3 ? vec3(0.75, 0.2, 0.18) : a < 0.55 ? vec3(0.16, 0.3, 0.75) : a < 0.75 ? vec3(0.9, 0.68, 0.22) : a < 0.9 ? vec3(0.2, 0.55, 0.4) : vec3(0.55, 0.3, 0.7); }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      float kd = floor(vT.x + 0.5), sd = floor(vT.y * 256.0 + 0.5) / 256.0, nK = clamp(uNight, 0.0, 1.0); vec3 mc = diffuseColor.rgb, mn = normalize(vNw), mem = vec3(0.0);
+      float nds = dot(mn, uSunDir), sK = smoothstep(0.02, 0.2, nds), red = smoothstep(0.16, 0.36, mc.r - mc.b);
+      if (kd < 0.5) {
+        if (mn.y < 0.9) {
+          vec2 bl = mix(vec2(0.105, 0.046), vec2(0.06, 0.02), red), q = vK.xy / bl; float ro = floor(q.y); q.x += 0.5 * mod(ro, 2.0) + 0.3 * mH(vec2(ro, sd));
+          vec2 d = abs(fract(q) - 0.5), fq = fwidth(vK.xy / bl); float k = 1.0 - smoothstep(0.25, 0.8, max(fq.x, fq.y));
+          float jt = max(smoothstep(0.43, 0.49, d.x), smoothstep(0.36, 0.47, d.y));
+          mc *= 1.0 + 0.17 * k * (mH(floor(q) + sd) - 0.5); mc *= 1.0 - 0.2 * k * jt;
+          mc *= 1.0 + 0.22 * mN(vK.xy * 3.1 + sd * 9.0);
+          mc *= 1.0 - 0.24 * smoothstep(0.3, 1.0, vK.z + vK.w) * mN(vec2(vK.x * 17.0, vK.y * 1.3) + sd) * (1.0 - smoothstep(0.0, 0.55, vK.w));
+          mc *= 0.8 + 0.2 * smoothstep(-0.05, 0.5, vK.y);
+          mc *= 1.0 - smoothstep(0.3, 0.8, vK.z + vK.w) * (0.13 * (1.0 - smoothstep(0.0, 0.1, vK.z)) + 0.1 * (1.0 - smoothstep(0.0, 0.05, vK.w)));
+        } else { vec2 q = vK.xy / 0.16, d = abs(fract(q) - 0.5), fq = fwidth(q); mc *= 0.86 + 0.18 * mN(vK.xy * 4.0 + sd * 5.0); mc *= 1.0 - 0.12 * max(smoothstep(0.44, 0.49, d.x), smoothstep(0.44, 0.49, d.y)) * (1.0 - smoothstep(0.2, 0.6, max(fq.x, fq.y))); }
+      } else if (kd < 19.5) {
+        float door = step(9.5, kd), st = kd - 10.0 * door, w = vK.z, h = vK.w, px = max(fwidth(vK.x), fwidth(vK.y)); vec2 p = vK.xy;
+        float f = min(0.05, w * 0.36), dd = mD(p, w, h, st), sill = (1.0 - door) * step(p.y, 0.0) * step(abs(p.x), w + f);
+        if (dd > f && sill < 0.5) discard;
+        vec3 trim = vec3(0.88, 0.83, 0.74) * (0.9 + 0.16 * mN(p * 30.0 + sd)) * (1.0 - 0.18 * smoothstep(f * 0.35, 0.0, dd) - 0.2 * smoothstep(f * 0.7, f, dd) + 0.1 * sill);
+        float dp = min(0.05, w * 0.55), rec = smoothstep(-px, px, mD(p + dp * vec2(dot(vec2(mn.z, -mn.x), uSunDir.xz), uSunDir.y) / max(nds, 0.2), w, h, st));
+        rec = mix(0.55 * smoothstep(-w * 0.45, 0.0, dd) + 0.25, rec, sK);
+        float blue = step(mc.r + 0.12, mc.b), gk = 1.0 - smoothstep(0.012, 0.03, px); vec3 vd = normalize(cameraPosition - vPw), inn;
+        if (door > 0.5) {
+          float ty = st > 1.5 ? h - (st < 2.5 ? w : 1.732 * w) : h * 0.82; inn = vec3(0.36, 0.21, 0.12) * (0.82 + 0.18 * step(0.12, fract(p.x / w * 3.0))) * (0.85 + 0.15 * step(0.1, fract(p.y / 0.12)));
+          inn *= 0.35 + 0.65 * step(0.05 * w, abs(p.x)); inn = p.y > ty ? mix(vec3(0.72, 0.66, 0.56), vec3(0.1, 0.1, 0.14), step(0.3 * w, -dd)) : inn; inn = mix(inn, trim * 0.8, step(abs(p.y - ty), 0.014));
+          mem += vec3(1.0, 0.72, 0.4) * step(ty, p.y) * step(0.3 * w, -dd) * nK * 0.7;
+        } else {
+          vec3 pn = normalize(mn + (vec3(mH(vec2(sd, 1.0)), mH(vec2(sd, 2.0)), mH(vec2(sd, 3.0))) - 0.5) * 0.12);
+          inn = mix(vec3(0.06, 0.07, 0.1), uSky, 0.12 + 0.2 * clamp(p.y / h, 0.0, 1.0) + 0.3 * pow(1.0 - max(dot(pn, vd), 0.0), 3.0));
+          vec3 sc = mStain(vec2(p.x / (w * 0.4), p.y / 0.055), sd); inn = mix(inn, sc * 0.4 + 0.05, blue * 0.75);
+          inn += uSunCol * 0.7 * pow(max(dot(pn, normalize(vd + uSunDir)), 0.0), 80.0) * sK * (1.0 - rec);
+          float mu = max(step(abs(p.x), max(w * 0.07, 0.004)), (1.0 - blue) * step(abs(p.y - h * 0.6), 0.006)), ld = max(step(0.88, fract(p.x / (w * 0.4))), step(0.88, fract(p.y / 0.055)));
+          float on = max(blue, step(0.35, mH(vec2(sd * 7.0, 4.0)))); mem += mix(vec3(1.0, 0.76, 0.42), sc * 1.25, blue) * on * nK * (1.0 - 0.8 * mu) * (1.0 - 0.6 * blue * ld * gk) * 0.95 * step(dd, 0.0);
+          inn = mix(inn, mix(vec3(0.24, 0.22, 0.22), trim * 0.85, blue), mu); inn *= 1.0 - 0.6 * blue * ld * gk;
+        }
+        inn *= 1.0 - 0.62 * rec; mc = mix(inn, trim, max(sill, smoothstep(-px * 0.5, px * 0.5, dd)));
+      } else if (kd < 20.5) {
+        vec2 p = vK.xy / vK.z; float r2 = length(p), a = atan(p.y, p.x) / 6.28318; if (r2 > 1.24) discard;
+        vec3 trim = vec3(0.88, 0.83, 0.74) * (1.0 - 0.25 * smoothstep(1.12, 1.24, r2) - 0.2 * smoothstep(1.08, 1.0, r2));
+        float n = r2 < 0.62 ? 8.0 : 16.0, sp = abs(fract(a * n) - 0.5) * r2 * 6.28 / n, tr = max(max(step(sp, 0.035), step(abs(r2 - 0.62), 0.045)), step(abs(r2 - 0.24), 0.05));
+        vec3 sc = mStain(vec2(floor(a * n) + 20.0, floor(r2 * 5.0)), sd); mc = mix(mix(sc * 0.5 + 0.06, trim * 0.92, tr), trim, step(1.0, r2)); mem += sc * 1.25 * (1.0 - tr) * step(r2, 1.0) * nK;
+        mc *= 1.0 - 0.35 * smoothstep(0.75, 1.0, r2) * step(r2, 1.0);
+      } else if (kd < 21.5) {
+        vec2 p = vK.xy / vK.z; float r2 = length(p), a = atan(p.x, p.y) / 6.28318; if (r2 > 1.16) discard;
+        float tk = step(abs(fract(a * 12.0 + 0.5) - 0.5) * r2 * 0.52, 0.03) * step(0.74, r2) * step(r2, 0.92), hm = step(abs(dot(p, vec2(0.5, -0.866))), 0.045) * step(0.0, dot(p, vec2(0.866, 0.5))) * step(r2, 0.72), hh = step(abs(dot(p, vec2(0.5, 0.866))), 0.06) * step(0.0, dot(p, vec2(-0.866, 0.5))) * step(r2, 0.48);
+        mc = mix(vec3(0.95, 0.93, 0.87), vec3(0.12, 0.11, 0.14), max(max(tk, max(hm, hh)), step(r2, 0.07))); mc = mix(mc, vec3(0.62, 0.52, 0.34), step(1.0, r2)); mem += vec3(1.0, 0.92, 0.72) * nK * 0.8 * step(r2, 1.0) * mc;
+      } else if (kd < 30.5) {
+        float a = vK.x * 16.0, k = 1.0 - smoothstep(0.15, 0.5, fwidth(a)), rb = abs(fract(a) - 0.5);
+        mc *= 0.84 + 0.26 * mN(vec2(vK.x * 40.0, vK.y * 3.0) + sd); mc *= 1.0 + 0.22 * k * smoothstep(0.38, 0.45, rb) - 0.3 * k * smoothstep(0.32, 0.38, rb) * (1.0 - smoothstep(0.38, 0.42, rb));
+        float rw = vK.y * 9.0; mc *= 1.0 - 0.1 * step(0.9, fract(rw)) * (1.0 - smoothstep(0.2, 0.7, fwidth(rw)));
+        mc += uSunCol * 0.16 * (1.0 - red) * pow(max(dot(mn, normalize(normalize(cameraPosition - vPw) + uSunDir)), 0.0), 24.0);
+      } else if (kd < 31.5) { mc *= 0.93 + 0.13 * mN(vK.xy * 5.0 + sd * 3.0);
+      } else if (kd < 32.5) {
+        float a = vK.x * 48.0, k = 1.0 - smoothstep(0.2, 0.6, fwidth(a)), pa = abs(fract(a + vK.y * 2.0) - 0.5), pb = abs(fract(a - vK.y * 2.0) - 0.5); mc *= 0.93 + 0.1 * mN(vec2(a, vK.y * 6.0)); mc *= 1.0 - 0.2 * k * max(smoothstep(0.43, 0.48, pa), smoothstep(0.43, 0.48, pb));
+      } else if (kd < 33.5) {
+        vec2 q = vK.xy * 13.0; q += vec2(sin(q.y * 1.7 + sd), cos(q.x * 1.3)) * 0.35; float v = min(abs(sin(q.x * 1.6 + q.y * 0.6)), abs(sin(q.y * 1.9 - q.x * 0.5))), k = 1.0 - smoothstep(0.25, 0.8, fwidth(q.x) + fwidth(q.y));
+        float hole = smoothstep(0.28, 0.42, v); mc = mix(mc * 1.35, mix(vec3(0.46, 0.45, 0.5), vec3(0.1, 0.12, 0.2), hole), 0.4 + 0.6 * k); mem += vec3(0.35, 0.5, 1.0) * hole * nK * 0.55 * k;
+      } else {
+        vec2 q = vK.xy / mix(vec2(0.085, 0.05), vec2(0.05, 0.062), red); float ro = floor(q.y); q.x += 0.5 * (1.0 - red) * mod(ro, 2.0); vec2 fq = fwidth(vK.xy / 0.055), f2 = fract(q); float k = 1.0 - smoothstep(0.3, 0.95, max(fq.x, fq.y));
+        mc *= 0.82 + 0.3 * mN(vK.xy * 3.5 + sd * 7.0); mc *= 1.0 + 0.2 * k * (mH(floor(q) + sd) - 0.5);
+        mc *= 1.0 - k * (0.2 * smoothstep(0.3, 0.0, f2.y) + mix(0.12 * step(0.9, f2.x), 0.22 * (1.0 - sin(f2.x * 3.1416)), red));
+      }
+      mc *= clSh(vPw.xz); diffuseColor.rgb = mc;
+      totalEmissiveRadiance += mem + mix(mc, vec3(dot(mc, vec3(0.333))), 0.35) * vec3(1.0, 0.8, 0.56) * 0.44 * nK;`);
+    };
     return m;
   }
-  function bakeLM(lg) {
-    const bk = [[], []], col = new THREE.Color();
-    lg.children.slice().forEach((m) => {
-      if (!m.isMesh || m.children.length || m.userData.spin || m.material.transparent || m.material.emissive.getHex() !== 0) return;
-      m.updateMatrix(); const ge = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix), P = ge.attributes.position.array; col.copy(m.material.color);
-      const b = bk[m.castShadow ? 0 : 1]; for (let k = 0; k < P.length; k += 3) b.push(P[k], P[k + 1], P[k + 2], col.r, col.g, col.b);
-      lg.remove(m);
+  const ARCH = { sanlorenzo: 3, saintjean: 3, palazzoducale: 3, ndg: 2, fourviere: 2, major: 2, carignano: 2, longchamp: 2, santandrea: 2, portasoprana: 2, rotonda: 2, saintvictor: 2, hoteldieu: 2, stazione: 2, bibiena: 2, gabbia: 2, pharo: 2, castello: 2 };
+  // Unisce le parti fisse di un monumento in due sole mesh (con e senza ombra). Le scatole scure diventano aperture ad arco, cilindri e cupole si arrotondano.
+  function bakeLM(lg, name) {
+    const bk = [[], []], v3 = new THREE.Vector3(), nm = new THREE.Matrix3(), arch = ARCH[name] || 1, hx = (m) => m.material.color.getHex();
+    const dark = (m) => { const h = hx(m); return h === 0x2a2630 || h === 0x1a1620 || h === 0x3a4a7a; }, seed = (m) => Math.floor((Math.abs(Math.sin(m.position.x * 12.9 + m.position.y * 78.2 + m.position.z * 37.7) * 437.5) % 1) * 256) / 256; // a scatti: il materiale lo arrotonda, cosi resta identico su tutto il pezzo
+    const fixed = lg.children.filter((m) => m.isMesh && !m.children.length && !m.userData.spin && !m.material.transparent && m.material.emissive.getHex() === 0);
+    const box = (m) => m.geometry.type === 'BoxGeometry' && m.geometry.parameters, isOp = (m) => { const q = box(m); return q && dark(m) && Math.min(q.width, q.depth) <= 0.1 && q.height > 0.1; };
+    const ops = fixed.filter(isOp), top = new Map();
+    // le punte scure sopra i portali diventano l'arco del portale stesso
+    fixed.forEach((m) => { const q = m.geometry.parameters; if (m.geometry.type !== 'CylinderGeometry' || q.radiusTop !== 0 || !dark(m)) return; const o = ops.find((w) => Math.abs(w.position.x - m.position.x) < 0.08 && Math.abs(w.position.z - m.position.z) < 0.12 && Math.abs(w.position.y + box(w).height / 2 - (m.position.y - q.height / 2)) < 0.12 && box(w).width < 1); if (o) { top.set(o, q.height); top.set(m, -1); } });
+    const quad = (m, b, n, hw, y0, y1, off, k) => {
+      const T = [n[2], -n[0]], sg = seed(m), c = m.material.color; m.updateMatrix(); nm.getNormalMatrix(m.matrix);
+      const V = (u, y) => { v3.set(n[0] * off + T[0] * u, y, n[2] * off + T[1] * u).applyMatrix4(m.matrix); const p = [v3.x, v3.y, v3.z]; v3.set(n[0], n[1], n[2]).applyMatrix3(nm).normalize(); b.push(...p, v3.x, v3.y, v3.z, c.r, c.g, c.b, u, y - k.y, k.w, k.h, k.t, sg); };
+      V(-hw, y0); V(hw, y0); V(hw, y1); V(-hw, y0); V(hw, y1); V(-hw, y1);
+    };
+    fixed.forEach((m) => {
+      lg.remove(m); if (top.get(m) === -1) return;
+      const g0 = m.geometry, q = g0.parameters || {}, b = bk[m.castShadow ? 0 : 1], c = m.material.color, sg = seed(m);
+      if (isOp(m)) {
+        const zf = q.width >= q.depth, w = Math.max(q.width, q.depth) / 2, th = Math.min(q.width, q.depth) / 2, h = q.height + (top.get(m) || 0) * 0.8, f = Math.min(0.05, w * 0.36), y = -q.height / 2, door = hx(m) !== 0x3a4a7a && m.position.y + y < 0.14 && q.height > 0.28 && name !== 'galata' ? 10 : 0;
+        const st = h > w * 2.1 || top.has(m) ? (arch === 3 && h < w * 2.6 ? 2 : arch) : 1;
+        [1, -1].forEach((sd) => quad(m, bk[1], zf ? [0, 0, sd] : [sd, 0, 0], w + f, y - (door ? 0 : f * 0.8), y + h + f, th, { y, w, h, t: st + door })); return;
+      }
+      if (m.userData.rose) { const r = m.userData.rose, ax = m.userData.ax; m.rotation.set(0, 0, 0); [1, -1].forEach((sd) => quad(m, bk[1], ax ? [sd, 0, 0] : [0, 0, sd], r * 1.24, -r * 1.24, r * 1.24, 0.03, { y: 0, w: r, h: r, t: c.r > 0.8 ? 21 : 20 })); return; }
+      let ge = g0, kind = 0, cyl = 0; const sgm = q.radialSegments, col = c.g > c.r * 1.02 && c.g > c.b * 1.1 || c.b > c.r * 1.25 && c.b > 0.55;
+      if (g0.type === 'CylinderGeometry') { cyl = Math.max(q.radiusTop, q.radiusBottom); if (sgm >= 10) ge = C(q.radiusTop, q.radiusBottom, q.height, cyl > 0.3 ? 36 : 16); else if (sgm >= 5 && sgm <= 6 && cyl < 0.2) ge = C(q.radiusTop, q.radiusBottom, q.height, 10); }
+      else if (g0.type === 'SphereGeometry') { ge = new THREE.SphereGeometry(q.radius, 32, 12, q.phiStart, q.phiLength, q.thetaStart, q.thetaLength); kind = 30; }
+      else if (g0.type === 'TorusGeometry') { ge = new THREE.TorusGeometry(q.radius, q.tube, 10, 64); kind = 32; }
+      else if (g0.type === 'LatheGeometry') ge = new THREE.LatheGeometry(q.points, 40, q.phiStart, q.phiLength);
+      if (g0.type === 'IcosahedronGeometry' || col || name === 'galata' || name === 'citeradieuse' || name === 'bigo') kind = 31; if (name === 'fort' && hx(m) === 0x3a3448) kind = 33;
+      const smooth = ge !== g0; ge = ge.index ? ge.toNonIndexed() : ge.clone(); if (!smooth) ge.computeVertexNormals();
+      m.updateMatrix(); ge.applyMatrix4(m.matrix); const P = ge.attributes.position.array, N = ge.attributes.normal.array, U = ge.attributes.uv && ge.attributes.uv.array;
+      let y0 = 1e9, y1 = -1e9; for (let k = 1; k < P.length; k += 3) { y0 = Math.min(y0, P[k]); y1 = Math.max(y1, P[k]); }
+      const lum = c.r * 0.35 + c.g * 0.5 + c.b * 0.15, roofC = (c.r - c.b > 0.2 && lum < 0.52) || (Math.abs(c.r - c.b) < 0.14 && lum < 0.76);
+      if (name === 'velodrome' && kind === 32 && c.g > 0.9) for (let k = 0; k < P.length; k += 3) if (P[k + 1] > 0.5) P[k + 1] += 0.34 * (P[k + 1] - 0.5) * Math.cos(2 * Math.atan2(P[k + 2], P[k]));
+      for (let t = 0; t < P.length; t += 9) {
+        const ux = P[t + 3] - P[t], uy = P[t + 4] - P[t + 1], uz = P[t + 5] - P[t + 2], vx = P[t + 6] - P[t], vy = P[t + 7] - P[t + 1], vz = P[t + 8] - P[t + 2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const L = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= L; ny /= L; nz /= L;
+        const slope = ny > 0.15 && ny < 0.97 && roofC && !kind, kk = slope ? 40 : kind, flat = Math.abs(ny) >= 0.97, hs = Math.sqrt(Math.max(0.03, 1 - ny * ny)), ax = Math.abs(nx) > Math.abs(nz);
+        for (let k = t; k < t + 9; k += 3) {
+          const u = (k / 3) * 2, x = P[k], y = P[k + 1], z = P[k + 2];
+          let a = flat ? x : cyl > 0.05 && smooth && U ? U[u] * 6.283 * cyl : ax ? z : x, bb = flat ? z : slope ? y / hs : y; if (kind === 30 || kind === 32) { a = kind === 32 ? U[u] : U[u]; bb = U[u + 1]; }
+          b.push(x, y, z, smooth ? N[k] : nx, smooth ? N[k + 1] : ny, smooth ? N[k + 2] : nz, c.r, c.g, c.b, a, bb, y - y0, y1 - y, kk, sg);
+        }
+      }
     });
     bk.forEach((b, n) => {
-      if (!b.length) return; const N = b.length / 6, P = new Float32Array(N * 3), Cc = new Float32Array(N * 3);
-      for (let k = 0; k < N; k++) { P[k * 3] = b[k * 6]; P[k * 3 + 1] = b[k * 6 + 1]; P[k * 3 + 2] = b[k * 6 + 2]; Cc[k * 3] = b[k * 6 + 3]; Cc[k * 3 + 1] = b[k * 6 + 4]; Cc[k * 3 + 2] = b[k * 6 + 5]; }
-      const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.BufferAttribute(P, 3)); ge.setAttribute('color', new THREE.BufferAttribute(Cc, 3)); ge.computeVertexNormals();
-      const me = new THREE.Mesh(ge, litLM(new THREE.MeshLambertMaterial({ vertexColors: true }))); me.castShadow = !n; me.receiveShadow = true; lg.add(me);
+      if (!b.length) return; const N = b.length / 15, ge = new THREE.BufferGeometry(), at = (nme, sz, o) => { const A = new Float32Array(N * sz); for (let k = 0; k < N; k++) for (let e = 0; e < sz; e++) A[k * sz + e] = b[k * 15 + o + e]; ge.setAttribute(nme, new THREE.BufferAttribute(A, sz)); };
+      at('position', 3, 0); at('normal', 3, 3); at('color', 3, 6); at('aK', 4, 9); at('aT', 2, 13);
+      const me = new THREE.Mesh(ge, litLM(new THREE.MeshLambertMaterial({ vertexColors: true, side: name === 'teatroromano' ? THREE.DoubleSide : THREE.FrontSide }))); me.castShadow = !n; me.receiveShadow = true; lg.add(me);
     });
   }
   const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
@@ -329,7 +444,33 @@ window.SOTO_EURO = { nx: 440, ny: 280, lon0: -12, lat1: 62, W: 0.1, r: "0z0z0z0P
   const DK = '#2a2630';
   const winX = (g, cx, cy, cz, n, span, w, h, c) => { for (let k = 0; k < n; k++) add(g, B(w, h, 0.06), c || DK, cx - span / 2 + (span * (k + 0.5)) / n, cy, cz, { noShadow: true }); };
   const winZ = (g, cx, cy, cz, n, span, w, h, c) => { for (let k = 0; k < n; k++) add(g, B(0.06, h, w), c || DK, cx, cy, cz - span / 2 + (span * (k + 0.5)) / n, { noShadow: true }); };
-  const rose = (g, x, y, z, r, c) => { add(g, C(r, r, 0.06, 12), c || '#3a4a7a', x, y, z, { e: 0.35, noShadow: true }).rotation.x = Math.PI / 2; };
+  const rose = (g, x, y, z, r, c, ax) => { const m = add(g, C(r, r, 0.06, 12), c || '#3a4a7a', x, y, z, { noShadow: true }); m.rotation.x = Math.PI / 2; m.userData.rose = r; m.userData.ax = ax; };
+  // Tetti a due falde (colmo lungo x o z) e a padiglione.
+  const gab = (g, x, y, z, len, w, h, c, ax) => { const q = gableGeo().scale(len, h, w); if (ax === 'z') q.rotateY(Math.PI / 2); add(g, q, c, x, y, z); };
+  const hip = (g, x, y, z, w, d, h, c, k) => {
+    const i = Math.min(w, d) * (k || 0.5) * 0.98, a = w / 2, b = d / 2, e = a - i, f = b - i, P = [], Q = [[-a, 0, b], [a, 0, b], [a, 0, -b], [-a, 0, -b]], T = [[-e, h, f], [e, h, f], [e, h, -f], [-e, h, -f]], t = (...v) => v.forEach((p) => P.push(...p));
+    for (let n = 0; n < 4; n++) { const m = (n + 1) % 4; t(Q[n], Q[m], T[m], Q[n], T[m], T[n]); } t(T[0], T[1], T[2], T[0], T[2], T[3]);
+    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.computeVertexNormals(); add(g, q, c, x, y, z);
+  };
+  // Tetti veri sopra i vecchi gradini piatti, e statue meno schematiche.
+  const LMR = {
+    sanlorenzo(g) { gab(g, 0, 2.28, 0.2, 3.3, 1.14, 0.36, '#6f6a73', 'z'); gab(g, 0, 1.68, 1.15, 2.2, 0.82, 0.24, '#6f6a73'); },
+    fourviere(g) { gab(g, 0, 2.18, 0, 3.1, 1.42, 0.46, '#93a3ab'); },
+    ndg(g) { gab(g, -0.2, 2.03, 0, 2.08, 1.2, 0.48, '#9d9282'); },
+    santandrea(g) { gab(g, 0, 1.41, 0.05, 3.0, 1.52, 0.38, '#a5583c', 'z'); gab(g, 0, 1.31, -0.6, 2.8, 1.0, 0.28, '#a5583c'); },
+    hoteldieu(g) { hip(g, 0, 1.29, 0, 1.3, 3.3, 0.36, '#6f6a73', 0.42); [-1.9, 1.9].forEach((z) => hip(g, 0, 1.51, z, 1.54, 0.7, 0.3, '#6f6a73')); },
+    pharo(g) { hip(g, 0, 1.31, -0.5, 3.1, 0.9, 0.28, '#6f6a73'); [-1.1, 1.1].forEach((x) => hip(g, x, 1.31, 0.5, 0.9, 1.5, 0.28, '#6f6a73')); },
+    palazzote(g) { [-1.2, 1.2].forEach((k) => { hip(g, 0, 0.93, k, 3.12, 0.72, 0.2, '#a5583c'); hip(g, k, 0.93, 0, 0.72, 3.12, 0.2, '#a5583c'); }); },
+    palazzoducale(g) { gab(g, -0.3, 1.35, 0, 2.8, 0.98, 0.26, '#93402c'); hip(g, 1.5, 1.6, 0.3, 1.0, 1.1, 0.24, '#93402c'); },
+    stazione(g) { [-1.23, 1.23].forEach((x) => hip(g, x, 1.31, -0.6, 1.2, 1.06, 0.26, '#6f6a73')); hip(g, 0, 1.85, -0.6, 1.34, 1.24, 0.1, '#6f6a73', 0.3); },
+    mantegna(g) { hip(g, 0, 1.17, 0, 1.76, 1.76, 0.17, '#a5583c', 0.17); add(g, C(0.52, 0.52, 0.05, 14), '#e3d3b8', 0, 1.35, 0, { noShadow: true }); add(g, C(0.42, 0.42, 0.05, 14), '#4d4038', 0, 1.36, 0, { noShadow: true }); },
+    longchamp(g) { [-2.45, 2.45].forEach((x) => hip(g, x, 1.23, -0.7, 1.1, 1.5, 0.34, '#77727f')); },
+    major(g) { gab(g, 0, 1.59, 0.1, 3.4, 1.66, 0.34, '#87948d', 'z'); },
+    bibiena(g) { hip(g, 0, 1.29, 0.1, 1.7, 2.3, 0.3, '#a5583c', 0.3); },
+    carignano(g) { [-1, 1].forEach((k) => { add(g, B(0.58, 0.07, 0.58), '#cdbf9f', k * 0.95, 1.95, -1.05); add(g, B(0.58, 0.07, 0.58), '#cdbf9f', k * 0.95, 2.88, -1.05); }); },
+    portasoprana(g) { [-1, 1].forEach((k) => add(g, B(0.72, 1.3, 0.06), DK, 0, 0.65, k * 0.35, { noShadow: true })); },
+    gabbia(g) { add(g, B(0.8, 0.05, 0.8), '#c98a6a', 0, 0.35, 0); }
+  };
   const flag = (g, x, y, z, c) => { add(g, C(0.03, 0.03, 0.9, 5), '#d9d4c8', x, y + 0.45, z, { noShadow: true }); add(g, B(0.42, 0.26, 0.03), c, x + 0.23, y + 0.74, z, { noShadow: true }); };
   const LMX = {
     lanterna(g, x, y, z) {
@@ -349,7 +490,7 @@ window.SOTO_EURO = { nx: 440, ny: 280, lon0: -12, lat1: 62, W: 0.1, r: "0z0z0z0P
       winX(g, x - 0.2, y + 1.5, z - 0.56, 4, 1.8, 0.16, 0.42); winX(g, x - 0.2, y + 1.5, z + 0.56, 4, 1.8, 0.16, 0.42);
       winX(g, x, y + 0.5, z - 1.11, 5, 2.4, 0.2, 0.3);
     },
-    fourviere(g, x, y, z) { winX(g, x, y + 0.9, z - 0.86, 6, 3, 0.22, 0.62, '#3a4a7a'); winX(g, x, y + 0.9, z + 0.86, 6, 3, 0.22, 0.62, '#3a4a7a'); rose(g, x - 1.71, y + 1.1, z, 0.26); },
+    fourviere(g, x, y, z) { winX(g, x, y + 0.9, z - 0.86, 6, 3, 0.22, 0.62, '#3a4a7a'); winX(g, x, y + 0.9, z + 0.86, 6, 3, 0.22, 0.62, '#3a4a7a'); rose(g, x - 1.715, y + 1.42, z, 0.26, null, 1); },
     castello(g, x, y, z) {
       winX(g, x, y + 0.75, z - 1.61, 4, 1.8, 0.18, 0.3); winX(g, x, y + 0.75, z + 1.61, 4, 1.8, 0.18, 0.3);
       add(g, B(0.6, 0.08, 1.1), '#6b4a35', x, y + 0.3, z + 2.1); add(g, B(0.5, 0.7, 0.08), DK, x, y + 0.45, z + 1.61, { noShadow: true });
@@ -634,7 +775,7 @@ window.SOTO_EURO = { nx: 440, ny: 280, lon0: -12, lat1: 62, W: 0.1, r: "0z0z0z0P
       // abside con San Michele, cappella antica con la Vergine dorata
       add(g, C(0.45, 0.45, 1.4, 10), W, x + 1.72, y + 0.7, z); add(g, C(0, 0.48, 0.32, 10), RF, x + 1.72, y + 1.56, z); add(g, C(0.03, 0.04, 0.22, 5), '#d6a733', x + 1.72, y + 1.83, z, { e: 0.3 });
       add(g, B(0.5, 2.6, 0.5), '#e6dfd0', x + 2.4, y + 1.3, z); add(g, B(0.56, 0.08, 0.56), S, x + 2.4, y + 1.9, z); add(g, B(0.22, 0.36, 0.06), DK, x + 2.4, y + 2.25, z - 0.25, { noShadow: true }); add(g, B(0.22, 0.36, 0.06), DK, x + 2.4, y + 2.25, z + 0.25, { noShadow: true });
-      add(g, C(0.2, 0.27, 0.2, 8), '#cfd6d8', x + 2.4, y + 2.7, z); add(g, C(0.1, 0.16, 0.6, 6), '#d6a733', x + 2.4, y + 3.1, z, { e: 0.3 });
+      add(g, C(0.2, 0.27, 0.2, 8), '#cfd6d8', x + 2.4, y + 2.7, z); add(g, C(0.075, 0.14, 0.42, 14), '#d6a733', x + 2.4, y + 3.0, z, { e: 0.22 }); add(g, C(0.05, 0.085, 0.16, 14), '#d6a733', x + 2.4, y + 3.28, z, { e: 0.22 }); add(g, new THREE.SphereGeometry(0.055, 12, 8), '#d6a733', x + 2.4, y + 3.4, z, { e: 0.22 });
       return 3.5;
     },
     congres(g, x, y, z) {
@@ -681,7 +822,7 @@ window.SOTO_EURO = { nx: 440, ny: 280, lon0: -12, lat1: 62, W: 0.1, r: "0z0z0z0P
       striped(0.7, 2.2, 0.7, x + 0.8, y + 0.94, z, 9); add(g, B(0.78, 0.08, 0.78), '#7d6a55', x + 0.8, y + 2.42, z);
       [[0, -0.36, 0.3, 0.06], [0, 0.36, 0.3, 0.06], [-0.36, 0, 0.06, 0.3], [0.36, 0, 0.06, 0.3]].forEach(([dx, dz, w, d]) => add(g, B(w, 0.44, d), DK, x + 0.8 + dx, y + 2.78, z + dz, { noShadow: true }));
       add(g, B(0.84, 0.1, 0.84), ST, x + 0.8, y + 3.19, z); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => add(g, B(0.1, 0.16, 0.1), W, x + 0.8 + a * 0.36, y + 3.32, z + b * 0.36));
-      add(g, C(0.28, 0.36, 0.5, 8), '#e4d8bf', x + 0.8, y + 3.49, z); add(g, C(0.08, 0.17, 0.9, 6), '#e0b23a', x + 0.8, y + 4.19, z, { e: 0.4 }); add(g, new THREE.SphereGeometry(0.1, 6, 4), '#e0b23a', x + 0.8, y + 4.7, z, { e: 0.4 });
+      add(g, C(0.28, 0.36, 0.5, 8), '#e4d8bf', x + 0.8, y + 3.49, z); add(g, C(0.1, 0.17, 0.5, 14), '#e0b23a', x + 0.8, y + 3.99, z, { e: 0.22 }); add(g, C(0.07, 0.12, 0.26, 14), '#e0b23a', x + 0.8, y + 4.37, z, { e: 0.22 }); add(g, new THREE.SphereGeometry(0.075, 14, 10), '#e0b23a', x + 0.8, y + 4.57, z, { e: 0.22 }); add(g, C(0.08, 0.06, 0.05, 10), '#e0b23a', x + 0.8, y + 4.65, z, { e: 0.22 }); add(g, C(0.045, 0.06, 0.18, 10), '#e0b23a', x + 0.68, y + 4.4, z - 0.09, { e: 0.22 }); add(g, new THREE.SphereGeometry(0.045, 10, 8), '#e0b23a', x + 0.68, y + 4.52, z - 0.09, { e: 0.22 });
       return 4.8;
     },
     fort(g, x, y, z) {
@@ -724,9 +865,9 @@ window.SOTO_EURO = { nx: 440, ny: 280, lon0: -12, lat1: 62, W: 0.1, r: "0z0z0z0P
     },
     saintjean(g, x, y, z) {
       const w = '#e2d6bd';
-      add(g, B(1.4, 1.7, 3.3), w, x, y + 0.85, z + 0.2); add(g, B(1.0, 0.5, 3.1), '#6f6a73', x, y + 1.95, z + 0.2);
+      add(g, B(1.4, 1.7, 3.3), w, x, y + 0.85, z + 0.2); gab(g, x, y + 1.69, z + 0.2, 3.3, 1.5, 0.82, '#6f6a73', 'z');
       [-1, 1].forEach((k) => { add(g, B(0.62, 2.7, 0.62), w, x + k * 0.5, y + 1.35, z - 1.5); add(g, B(0.7, 0.12, 0.7), '#c9bb9d', x + k * 0.5, y + 2.76, z - 1.5); add(g, B(0.5, 2.1, 0.5), '#d8cbb0', x + k * 0.55, y + 1.05, z + 1.6); });
-      add(g, C(0.28, 0.28, 0.06, 10), '#3a4a7a', x, y + 1.5, z - 1.83, { e: 0.3 }).rotation.x = Math.PI / 2;
+      rose(g, x, y + 1.5, z - 1.83, 0.26);
       add(g, B(0.45, 0.8, 0.08), '#2a2630', x, y + 0.4, z - 1.82);
       return 3;
     },
@@ -739,7 +880,9 @@ window.SOTO_EURO = { nx: 440, ny: 280, lon0: -12, lat1: 62, W: 0.1, r: "0z0z0z0P
     },
     bellecour(g, x, y, z) {
       add(g, B(3.4, 0.08, 2.2), '#c98d6e', x, y + 0.04, z, { noShadow: true });
-      add(g, B(0.6, 0.8, 0.9), '#d8cfbe', x, y + 0.48, z); add(g, B(0.3, 0.42, 0.75), '#3d4a43', x, y + 1.1, z); add(g, B(0.22, 0.4, 0.22), '#3d4a43', x, y + 1.45, z - 0.1);
+      add(g, B(0.6, 0.8, 0.9), '#d8cfbe', x, y + 0.48, z); { const b = '#4a5c50'; add(g, C(0.13, 0.12, 0.5, 12), b, x, y + 1.2, z).rotation.x = Math.PI / 2; [[-0.07, -0.2], [0.07, -0.2], [-0.07, 0.2], [0.07, 0.2]].forEach(([dx, dz], k) => { const l = add(g, C(0.035, 0.025, 0.3, 6), b, x + dx, y + 1.0, z + dz - (k === 0 ? 0.06 : 0)); if (k === 0) l.rotation.x = 0.7; });
+        add(g, C(0.05, 0.1, 0.32, 6), b, x, y + 1.4, z - 0.28).rotation.x = -0.6; add(g, B(0.08, 0.1, 0.22), b, x, y + 1.53, z - 0.42); add(g, C(0.015, 0.04, 0.3, 6), b, x, y + 1.14, z + 0.32).rotation.x = -0.4;
+        add(g, C(0.09, 0.08, 0.28, 10), b, x, y + 1.45, z); add(g, new THREE.SphereGeometry(0.065, 8, 6), b, x, y + 1.65, z); const arm = add(g, C(0.025, 0.03, 0.26, 6), b, x + 0.12, y + 1.52, z - 0.08); arm.rotation.x = -1.1; arm.rotation.z = -0.5; }
       return 1.8;
     },
     hoteldieu(g, x, y, z) {
@@ -817,7 +960,7 @@ window.SOTO_EURO = { nx: 440, ny: 280, lon0: -12, lat1: 62, W: 0.1, r: "0z0z0z0P
     },
     saintvictor(g, x, y, z) {
       const w = '#c9b48c';
-      add(g, B(1.6, 1.6, 2.6), w, x, y + 0.8, z); add(g, B(1.2, 0.3, 2.4), '#a8946c', x, y + 1.75, z);
+      add(g, B(1.6, 1.6, 2.6), w, x, y + 0.8, z); gab(g, x, y + 1.59, z, 2.5, 1.3, 0.34, '#8d7a5c', 'z');
       [[-0.55, -1.2], [0.55, 1.1]].forEach(([dx, dz]) => { add(g, B(0.95, 2.6, 0.95), '#bfa97f', x + dx, y + 1.3, z + dz); [-1, 1].forEach((a) => [-1, 1].forEach((b) => add(g, B(0.25, 0.22, 0.25), '#a8946c', x + dx + a * 0.35, y + 2.71, z + dz + b * 0.35))); });
       return 2.9;
     },
@@ -2088,7 +2231,8 @@ window.SOTO_EURO = { nx: 440, ny: 280, lon0: -12, lat1: 62, W: 0.1, r: "0z0z0z0P
       const ht = LM[l.model](lg, 0, 0, 0) * LMS * l.sc * l.vs;
       if (LMX[l.model]) LMX[l.model](lg, 0, 0, 0);
       if (LMD[l.model]) LMD[l.model](lg, 0, 0, 0);
-      bakeLM(lg);
+      if (LMR[l.model]) LMR[l.model](lg);
+      bakeLM(lg, l.model);
       const halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: warmTex, transparent: true, depthWrite: false }));
       halo.rotation.x = -Math.PI / 2; halo.position.set(l.x, y + 0.012, l.z); halo.scale.setScalar(clearR * l.sc * 2.6); g.add(halo);
       lg.scale.set(LMS * l.sc, LMS * l.sc * l.vs, LMS * l.sc); lg.position.set(l.x, y, l.z); if (l.ry) lg.rotation.y = l.ry; g.add(lg);

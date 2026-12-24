@@ -328,3 +328,12 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 - [x] Solo materiale: nessuna geometria né dati in più (app.js +3 KB). Apertura di Marsiglia a misura di telefono invariata (circa 5 s, oscillazioni tra una prova e l'altra)
 - [x] Correzione: il calo di memoria segnato il 18 dicembre non è confermato. La misura oscilla tra ~185 e ~427 MB sia con la versione vecchia sia con la nuova
 - [ ] Fluidità su un telefono vero da provare (il disegno costa un po' di più per pixel)
+
+## Monumenti più realistici (24 dicembre) — in prova sull'artifact, non ancora sul sito
+- [x] Tutti i monumenti delle 4 città: conci di pietra o mattoni, annerimenti, tegole, cupole a costoloni; cilindri e cupole senza sfaccettature
+- [x] Porte e finestre: da scatole nere ad aperture vere (arco tondo, a sesto acuto o dritto) con cornice, infissi, ombra dello strombo e portoni in legno; rosoni e orologi disegnati
+- [x] Tetti a falde al posto dei gradini piatti; Vélodrome ondulato; Luigi XIV a cavallo in Place Bellecour; statue dorate più curate
+- [x] Di notte vetrate e finestre accese; edifici moderni (Galata, Cité Radieuse, Bigo) senza blocchi di pietra
+- [x] Nessun dato in più da scaricare (app.js +20 KB prima della compressione). A misura di telefono Marsiglia si apre in 4,4–4,5 s come prima; costo del disegno per fotogramma invariato entro il margine di misura
+- [x] Prove in locale: giro delle città, caccia, Cerca qui, inglese, artifact
+- [ ] Da provare su un telefono vero
