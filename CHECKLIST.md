@@ -337,3 +337,12 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 - [x] Nessun dato in più da scaricare (app.js +20 KB prima della compressione). A misura di telefono Marsiglia si apre in 4,4–4,5 s come prima; costo del disegno per fotogramma invariato entro il margine di misura
 - [x] Prove in locale: giro delle città, caccia, Cerca qui, inglese, artifact
 - [ ] Da provare su un telefono vero
+
+## Strade più realistiche (27 dicembre) — in prova sull'artifact, non ancora sul sito
+- [x] Asfalto grigio con usura, rappezzi, crepe e tombini; marciapiedi in lastre con cordolo; vie pedonali lastricate
+- [x] Incroci calcolati dai tracciati reali: le linee si fermano, compaiono strisce e linea d'arresto dal lato giusto; i marciapiedi non tagliano più gli incroci
+- [x] Correzione: le auto viaggiavano a sinistra, ora a destra; anche le frecce di corsia
+- [x] Auto e bus con vetri, ruote e fari, in proporzione con la corsia; di notte fari accesi e fascio di luce
+- [x] Lampioni sottili con lanterna al posto dei cubi; alone di luce sfumato
+- [x] app.js +12 KB, nessun altro dato. A misura di telefono le strade si costruiscono in circa 0,25 s in più; costo per fotogramma +1–5%
+- [ ] Da provare su un telefono vero
