@@ -338,7 +338,7 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 - [x] Prove in locale: giro delle città, caccia, Cerca qui, inglese, artifact
 - [ ] Da provare su un telefono vero
 
-## Strade più realistiche (27 dicembre) — in prova sull'artifact, non ancora sul sito
+## Strade più realistiche (27 dicembre) — online dal 28 dicembre
 - [x] Asfalto grigio con usura, rappezzi, crepe e tombini; marciapiedi in lastre con cordolo; vie pedonali lastricate
 - [x] Incroci calcolati dai tracciati reali: le linee si fermano, compaiono strisce e linea d'arresto dal lato giusto; i marciapiedi non tagliano più gli incroci
 - [x] Correzione: le auto viaggiavano a sinistra, ora a destra; anche le frecce di corsia
