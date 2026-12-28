@@ -347,11 +347,11 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 - [x] app.js +12 KB, nessun altro dato. A misura di telefono le strade si costruiscono in circa 0,25 s in più; costo per fotogramma +1–5%
 - [ ] Da provare su un telefono vero
 
-## Alberi, terreno e acqua (28 dicembre) — in prova sull'artifact, non ancora sul sito
+## Alberi, terreno e acqua (28 dicembre) — online dal 28 dicembre
 - [x] Alberi con tronco e chioma irregolare, uno diverso dall'altro; abeti a Lione, cipressi nelle altre città; anche gli alberi attorno ai monumenti
 - [x] Terreno senza quadrettoni: prati dai bordi naturali, erba più secca a chiazze, suolo sfumato; pendii morbidi
 - [x] Acqua continua: fondale sfumato, increspature, schiuma a riva, riflessi del sole e delle luci di notte; verde a Lione, blu al mare; niente più fessure tra i quadrati
 - [x] Correzione: i materiali non ricevevano la posizione della telecamera (three.js la passa solo ad alcuni), quindi i riflessi su acqua, vetri e cupole erano calcolati da un punto fisso. Ora si usa camP, ricavato dalla matrice di vista
 - [x] Tolto il ricalcolo continuo dei colori dell'acqua, cella per cella
 - [x] app.js +17 KB, nessun altro dato. A misura di telefono: apertura di Marsiglia +0,1–0,45 s; disegno del fotogramma +3–27% secondo la vista (rendering via software, indicativo)
-- [ ] Da provare su un telefono vero
+- [ ] Provato da Alessio su telefono: lento. Accettato per ora, la presentazione ufficiale sara su PC
