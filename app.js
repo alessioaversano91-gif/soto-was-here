@@ -183,7 +183,8 @@ window.SOTO_EURO = {
     }
   };
   // Ombre di nuvole che scorrono su terreno, strade ed edifici (stessa formula in tutti i materiali).
-  const CLOUD = '\nuniform vec2 uCl;\nfloat cH(vec2 p) { return fract(sin(dot(p, vec2(91.7, 283.3))) * 43758.5453); }\nfloat cN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cH(i), cH(i + vec2(1.0, 0.0)), f.x), mix(cH(i + vec2(0.0, 1.0)), cH(i + vec2(1.0, 1.0)), f.x), f.y); }\nfloat clSh(vec2 w) { vec2 p = w * uCl.x + vec2(uT * 0.03, uT * 0.011); return 1.0 - uCl.y * smoothstep(0.5, 0.74, cN(p) * 0.62 + cN(p * 2.3 + 7.0) * 0.38); }';
+  // three.js non passa cameraPosition ai materiali Lambert (resta 0,0,0): la posizione della telecamera si ricava dalla matrice di vista.
+  const CLOUD = '\n#define camP (-(viewMatrix[3].xyz * mat3(viewMatrix)))\nuniform vec2 uCl;\nfloat cH(vec2 p) { return fract(sin(dot(p, vec2(91.7, 283.3))) * 43758.5453); }\nfloat cN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cH(i), cH(i + vec2(1.0, 0.0)), f.x), mix(cH(i + vec2(0.0, 1.0)), cH(i + vec2(1.0, 1.0)), f.x), f.y); }\nfloat clSh(vec2 w) { vec2 p = w * uCl.x + vec2(uT * 0.03, uT * 0.011); return 1.0 - uCl.y * smoothstep(0.5, 0.74, cN(p) * 0.62 + cN(p * 2.3 + 7.0) * 0.38); }';
   const SHADE = {
     build: `if (abs(vSN.y) < 0.5) {
         bool fx = abs(vSN.x) > 0.5;
@@ -213,15 +214,33 @@ window.SOTO_EURO = {
       } else {
         vec2 wp = vWw.xz;
         vec2 rn = vec2(sin(wp.x * 38.0 + uT * 1.7) + sin((wp.x + wp.y) * 23.0 - uT * 1.3), cos(wp.y * 41.0 - uT * 1.5) + cos((wp.x - wp.y) * 27.0 + uT * 1.1)) * 0.07;
-        vec3 wn = normalize(vec3(rn.x, 1.0, rn.y)), wv = normalize(cameraPosition - vWw);
+        vec3 wn = normalize(vec3(rn.x, 1.0, rn.y)), wv = normalize(camP - vWw);
         float fr = pow(1.0 - max(dot(wn, wv), 0.0), 3.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, uSky * vec3(0.55, 0.78, 1.0), 0.03 + 0.3 * fr);
         float sp = pow(max(dot(wn, normalize(wv + uSunDir)), 0.0), 120.0);
         totalEmissiveRadiance += uSunCol * sp * 0.8;
       }`
   };
+  // Mare, laghi e fiumi delle citta reali: superficie continua, colore dal fondale, increspature, schiuma a riva, riflessi del sole e delle luci di notte.
+  SHADE.sea = `{
+        vec2 wp = vWw.xz, gu = (wp - uG.xy) * uG.zw; vec4 wt = texture2D(tW, gu); float px = max(length(fwidth(wp)), 0.0002), k1 = 1.0 - smoothstep(0.02, 0.07, px), k2 = 1.0 - smoothstep(0.006, 0.02, px), e = 0.004;
+        float h0 = seaH(wp, k1, k2), hx = seaH(wp + vec2(e, 0.0), k1, k2), hz = seaH(wp + vec2(0.0, e), k1, k2);
+        vec3 wn = normalize(vec3((h0 - hx) / e * 0.028, 1.0, (h0 - hz) / e * 0.028)), wv = normalize(camP - vWw);
+        vec3 bc = wt.rgb * uTint * mix(vec3(1.0), vec3(0.62, 0.56, 0.42), clamp(uNight, 0.0, 1.0)); bc *= 0.86 + 0.2 * h0 + 0.12 * cN(wp * 1.7 + uT * 0.02);
+        bc = mix(bc, bc * vec3(1.12, 1.16, 1.04) + vec3(0.03, 0.06, 0.05), smoothstep(0.12, 0.5, wt.a) * 0.7);
+        float fr = pow(1.0 - max(dot(wn, wv), 0.0), 3.0); bc = mix(bc, uSky * vec3(0.62, 0.8, 1.0), 0.05 + 0.42 * fr);
+        float fo = wt.a + (cN(wp * 34.0 + uT * 0.12) - 0.5) * 0.24 + 0.035 * sin(uT * 0.7 + cN(wp * 5.0) * 9.0);
+        bc = mix(bc, vec3(0.93, 0.96, 0.97), uFoam * smoothstep(0.4, 0.47, fo) * (0.45 + 0.55 * cN(wp * 90.0 - uT * 0.2)));
+        diffuseColor.rgb = bc; diffuseColor.a = 0.97;
+        totalEmissiveRadiance += uSunCol * pow(max(dot(wn, normalize(wv + uSunDir)), 0.0), 170.0) * 0.75;
+        float nk = clamp(uNight, 0.0, 1.0); totalEmissiveRadiance += vec3(1.0, 0.66, 0.32) * nk * 0.8 * smoothstep(0.0, 0.36, wt.a) * smoothstep(0.5, 0.76, cN(vec2(wp.x * 42.0, wp.y * 11.0) + vec2(sin(uT * 0.9 + wp.y * 60.0) * 0.3, uT * 0.15)));
+      }`;
+  const SEAF = '\nuniform sampler2D tW;\nuniform vec4 uG;\nuniform vec3 uTint;\nuniform float uFoam;\nfloat seaH(vec2 p, float a, float b) { return 0.55 * cN(p * 6.0 + vec2(uT * 0.16, uT * 0.07)) + 0.3 * a * cN(p * 21.0 + vec2(-uT * 0.24, uT * 0.17)) + 0.15 * b * cN(p * 66.0 + vec2(uT * 0.5, uT * 0.3)); }';
   function shade(m, kind) {
     m.customProgramCacheKey = () => 'soto-' + kind;
+    if (kind === 'sea') m.extensions = {
+      derivatives: true
+    };
     m.onBeforeCompile = sh => {
       sh.uniforms.uWin = SOTO_U.uWin;
       sh.uniforms.uRow = SOTO_U.uRow;
@@ -231,7 +250,8 @@ window.SOTO_EURO = {
       sh.uniforms.uSunDir = SOTO_U.uSunDir;
       sh.uniforms.uSunCol = SOTO_U.uSunCol;
       sh.uniforms.uCl = SOTO_U.uCl;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;\nuniform float uRow;\nvarying vec3 vWw;\nvarying vec3 vSN;\nvarying vec3 vSP;\nvarying vec3 vSI;\nvarying vec2 vSC;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      if (m.userData.u) Object.assign(sh.uniforms, m.userData.u);
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', (kind === 'sea' ? 'attribute vec4 aH;\n' : '') + '#include <common>\nuniform float uT;\nuniform float uRow;\nvarying vec3 vWw;\nvarying vec3 vSN;\nvarying vec3 vSP;\nvarying vec3 vSI;\nvarying vec2 vSC;').replace('#include <begin_vertex>', `#include <begin_vertex>
         vSN = normal; vSP = position + 0.5;
         #ifdef USE_INSTANCING
           float sSy = length(instanceMatrix[1].xyz); vec3 sC = instanceMatrix[3].xyz;
@@ -243,13 +263,14 @@ window.SOTO_EURO = {
         #ifdef USE_INSTANCING
           vec4 sW = instanceMatrix * vec4(position, 1.0);
           transformed.y += step(0.0, position.y) * (sin(sW.x * 2.6 + uT * 1.3) * cos(sW.z * 2.1 - uT * 0.9) + 0.5 * sin((sW.x + sW.z) * 5.3 + uT * 2.1)) * 0.011 / sSy;
-        #endif` : '') + `
+        #endif` : kind === 'sea' ? `
+        transformed.y += mix(mix(aH.x, aH.y, position.x + 0.5), mix(aH.z, aH.w, position.x + 0.5), position.z + 0.5) / sSy;` : '') + `
         #ifdef USE_INSTANCING
           vWw = (modelMatrix * (instanceMatrix * vec4(transformed, 1.0))).xyz;
         #else
           vWw = (modelMatrix * vec4(transformed, 1.0)).xyz;
         #endif`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWin;\nuniform float uNight;\nuniform float uT;\nuniform vec3 uSky;\nuniform vec3 uSunDir;\nuniform vec3 uSunCol;\nvarying vec3 vWw;\nvarying vec3 vSN;\nvarying vec3 vSP;\nvarying vec3 vSI;\nvarying vec2 vSC;' + CLOUD).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n      ' + SHADE[kind] + '\n      diffuseColor.rgb *= clSh(vWw.xz);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWin;\nuniform float uNight;\nuniform float uT;\nuniform vec3 uSky;\nuniform vec3 uSunDir;\nuniform vec3 uSunCol;\nvarying vec3 vWw;\nvarying vec3 vSN;\nvarying vec3 vSP;\nvarying vec3 vSI;\nvarying vec2 vSC;' + CLOUD + (kind === 'sea' ? SEAF : '')).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n      ' + SHADE[kind] + '\n      diffuseColor.rgb *= clSh(vWw.xz);');
     };
     return m;
   }
@@ -272,7 +293,8 @@ window.SOTO_EURO = {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uK;\nuniform float uT;' + CLOUD + '\nvarying vec3 vWP;\nvarying vec3 vLP;\nfloat sH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat sNz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(sH(i), sH(i + vec2(1.0, 0.0)), f.x), mix(sH(i + vec2(0.0, 1.0)), sH(i + vec2(1.0, 1.0)), f.x), f.y); }').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n      ' + {
         ground: 'diffuseColor.rgb *= 0.86 + 0.28 * (0.6 * sNz(vWP.xz * uK * 2.6) + 0.4 * sNz(vWP.xz * uK * 11.0));',
         road: 'diffuseColor.rgb *= 0.9 + 0.2 * sNz(vWP.xz * uK * 16.0);',
-        tree: 'diffuseColor.rgb *= (0.68 + 0.56 * clamp(vLP.y * 1.2 + 0.5, 0.0, 1.0)) * (0.88 + 0.24 * sH(floor(vWP.xz * uK * 10.0) + floor(vWP.y * uK * 10.0)));'
+        tree: 'diffuseColor.rgb *= (0.68 + 0.56 * clamp(vLP.y * 1.2 + 0.5, 0.0, 1.0)) * (0.88 + 0.24 * sH(floor(vWP.xz * uK * 10.0) + floor(vWP.y * uK * 10.0)));',
+        leaf: ''
       }[kind] + '\n      diffuseColor.rgb *= clSh(vWP.xz);');
     };
     return m;
@@ -346,7 +368,7 @@ window.SOTO_EURO = {
           float jx = shd.x > 0.0 ? 1.0 - wp.x : wp.x, rec = max(1.0 - smoothstep(sd2.x - se.x, sd2.x + se.x, jx), 1.0 - smoothstep(sd2.y - se.y, sd2.y + se.y, 1.0 - wp.y));
           rec = mix(0.6 * max(smoothstep(0.75, 1.0, wp.y), 1.0 - smoothstep(0.0, 0.12, min(wp.x, 1.0 - wp.x))), rec, sunK);
           // Vetri: ognuno appena inclinato, qualcuno prende il sole.
-          vec3 vd = normalize(cameraPosition - vec3(vWc.x, vWy, vWc.y)), pn = normalize(wn + (vec3(hw, h2, fract(hw * 7.0 + h2)) - 0.5) * 0.16);
+          vec3 vd = normalize(camP - vec3(vWc.x, vWy, vWc.y)), pn = normalize(wn + (vec3(hw, h2, fract(hw * 7.0 + h2)) - 0.5) * 0.16);
           glass = mix(glass, uSky * 0.95, 0.35 * pow(1.0 - max(dot(pn, vd), 0.0), 3.0));
           glass += uSunCol * 0.9 * pow(max(dot(pn, normalize(vd + uSunDir)), 0.0), 90.0) * (1.0 - rec) * sunK;
           glass *= 1.0 - 0.62 * rec;
@@ -492,7 +514,7 @@ window.SOTO_EURO = {
         vec3 trim = vec3(0.88, 0.83, 0.74) * (0.9 + 0.16 * mN(p * 30.0 + sd)) * (1.0 - 0.18 * smoothstep(f * 0.35, 0.0, dd) - 0.2 * smoothstep(f * 0.7, f, dd) + 0.1 * sill);
         float dp = min(0.05, w * 0.55), rec = smoothstep(-px, px, mD(p + dp * vec2(dot(vec2(mn.z, -mn.x), uSunDir.xz), uSunDir.y) / max(nds, 0.2), w, h, st));
         rec = mix(0.55 * smoothstep(-w * 0.45, 0.0, dd) + 0.25, rec, sK);
-        float blue = step(mc.r + 0.12, mc.b), gk = 1.0 - smoothstep(0.012, 0.03, px); vec3 vd = normalize(cameraPosition - vPw), inn;
+        float blue = step(mc.r + 0.12, mc.b), gk = 1.0 - smoothstep(0.012, 0.03, px); vec3 vd = normalize(camP - vPw), inn;
         if (door > 0.5) {
           float ty = st > 1.5 ? h - (st < 2.5 ? w : 1.732 * w) : h * 0.82; inn = vec3(0.36, 0.21, 0.12) * (0.82 + 0.18 * step(0.12, fract(p.x / w * 3.0))) * (0.85 + 0.15 * step(0.1, fract(p.y / 0.12)));
           inn *= 0.35 + 0.65 * step(0.05 * w, abs(p.x)); inn = p.y > ty ? mix(vec3(0.72, 0.66, 0.56), vec3(0.1, 0.1, 0.14), step(0.3 * w, -dd)) : inn; inn = mix(inn, trim * 0.8, step(abs(p.y - ty), 0.014));
@@ -521,7 +543,7 @@ window.SOTO_EURO = {
         float a = vK.x * 16.0, k = 1.0 - smoothstep(0.15, 0.5, fwidth(a)), rb = abs(fract(a) - 0.5);
         mc *= 0.84 + 0.26 * mN(vec2(vK.x * 40.0, vK.y * 3.0) + sd); mc *= 1.0 + 0.22 * k * smoothstep(0.38, 0.45, rb) - 0.3 * k * smoothstep(0.32, 0.38, rb) * (1.0 - smoothstep(0.38, 0.42, rb));
         float rw = vK.y * 9.0; mc *= 1.0 - 0.1 * step(0.9, fract(rw)) * (1.0 - smoothstep(0.2, 0.7, fwidth(rw)));
-        mc += uSunCol * 0.16 * (1.0 - red) * pow(max(dot(mn, normalize(normalize(cameraPosition - vPw) + uSunDir)), 0.0), 24.0);
+        mc += uSunCol * 0.16 * (1.0 - red) * pow(max(dot(mn, normalize(normalize(camP - vPw) + uSunDir)), 0.0), 24.0);
       } else if (kd < 31.5) { mc *= 0.93 + 0.13 * mN(vK.xy * 5.0 + sd * 3.0);
       } else if (kd < 32.5) {
         float a = vK.x * 48.0, k = 1.0 - smoothstep(0.2, 0.6, fwidth(a)), pa = abs(fract(a + vK.y * 2.0) - 0.5), pb = abs(fract(a - vK.y * 2.0) - 0.5); mc *= 0.93 + 0.1 * mN(vec2(a, vK.y * 6.0)); mc *= 1.0 - 0.2 * k * max(smoothstep(0.43, 0.48, pa), smoothstep(0.43, 0.48, pb));
@@ -3608,7 +3630,18 @@ window.SOTO_EURO = {
       };
     const tcol = (col, c, pk) => jit(col.copy(c === 'p' && pk === 2 ? P2 : cc(c === 'v' ? pk ? '#9a875a' : '#7f9c47' : c === 'P' ? '#857b8c' : c === 'k' && id !== 'marsiglia' ? '#a99d8d' : c === 'k' && FP ? '#b7ab92' : RCOL[c] || RCOL.o)), (r() - 0.5) * (c === 'p' ? 0.1 : c === 'k' && FP ? 0.12 : c === 'o' || c === 'q' ? 0.025 : 0.05) + ((c === 'o' || c === 'q') && pk ? 0.04 : 0) - (c === 'p' && pk === 2 ? 0.05 : 0));
     // Terreno: a colonne nelle citta a griglia, superficie continua con pendii morbidi dove ci sono i contorni reali.
+    const gridTex = D => {
+      const t = new THREE.DataTexture(D, NX, NZ, THREE.RGBAFormat);
+      t.magFilter = t.minFilter = THREE.LinearFilter;
+      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+      t.generateMipmaps = false;
+      t.needsUpdate = true;
+      return t;
+    };
     const landMesh = () => {
+      const TC = new Uint8Array(NX * NZ * 4),
+        kn = new Uint8Array(NX * NZ),
+        topAt = []; // colore e prato per cella: il materiale li sfuma, spariscono i quadrettoni
       const isW = k => G.t[k] === 'w' || G.t[k] === 'x',
         edge = (i2, j2) => i2 < 0 || j2 < 0 || i2 >= NX || j2 >= NZ ? 1 : isW(j2 * NX + i2) ? 2 : 0;
       const CW = NX + 1,
@@ -3705,6 +3738,13 @@ window.SOTO_EURO = {
         const cr = Math.round(col.r * 255),
           cg = Math.round(col.g * 255),
           cb = Math.round(col.b * 255);
+        if (tc === 'p') TC[k * 4 + 3] = 255;else {
+          TC[k * 4] = cr;
+          TC[k * 4 + 1] = cg;
+          TC[k * 4 + 2] = cb;
+          kn[k] = 1;
+        }
+        topAt.push(o, j * CW + i);
         v(x0, a, z0, cr, cg, cb);
         v(x0, b, z1, cr, cg, cb);
         v(x1, c2, z1, cr, cg, cb);
@@ -3743,10 +3783,124 @@ window.SOTO_EURO = {
       geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
       geo.setAttribute('color', new THREE.BufferAttribute(Cc, 3, true));
       fastNormals(geo);
-      const m = new THREE.Mesh(geo, shadeW(new THREE.MeshLambertMaterial({
-        vertexColors: true,
-        side: THREE.DoubleSide
-      }), 'ground', 1 / cs));
+      // luce morbida: normali calcolate sugli angoli della maglia, non per triangolo
+      const NA = geo.attributes.normal.array,
+        CNn = new Int8Array(cor.length * 3),
+        hC = (i, j, d) => {
+          if (i < 0 || j < 0 || i > NX || j > NZ) return d;
+          const q = cor[j * CW + i];
+          return q === 0 ? d : q;
+        };
+      for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
+        const c = j * CW + i,
+          h = cor[c],
+          dx = (hC(i + 1, j, h) - hC(i - 1, j, h)) / (2 * cs),
+          dz = (hC(i, j + 1, h) - hC(i, j - 1, h)) / (2 * cs),
+          l = 127 / Math.sqrt(dx * dx + dz * dz + 1);
+        CNn[c * 3] = -dx * l;
+        CNn[c * 3 + 1] = l;
+        CNn[c * 3 + 2] = -dz * l;
+      }
+      for (let t = 0; t < topAt.length; t += 2) {
+        const c = topAt[t + 1],
+          V6 = [c, c + CW, c + CW + 1, c, c + CW + 1, c + 1];
+        for (let q = 0; q < 6; q++) for (let e = 0; e < 3; e++) NA[topAt[t] + q * 3 + e] = CNn[V6[q] * 3 + e];
+      }
+      // prati e acqua prendono il colore del suolo vicino, cosi i bordi sfumano senza aloni
+      const wM = new Uint8Array(NX * NZ);
+      for (let k = 0; k < wM.length; k++) if (isW(k)) wM[k] = 1;
+      for (let ps = 0; ps < 5; ps++) {
+        const add2 = [],
+          gA = [];
+        for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+          const k = j * NX + i;
+          if (kn[k] && !wM[k]) continue;
+          let a = 0,
+            b = 0,
+            c = 0,
+            n = 0,
+            ga = 0,
+            gn = 0;
+          for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+            const ii = i + di,
+              jj = j + dj;
+            if (ii < 0 || jj < 0 || ii >= NX || jj >= NZ) continue;
+            const q = jj * NX + ii;
+            if (kn[q]) {
+              a += TC[q * 4];
+              b += TC[q * 4 + 1];
+              c += TC[q * 4 + 2];
+              n++;
+            }
+            if (!wM[q]) {
+              ga += TC[q * 4 + 3];
+              gn++;
+            }
+          }
+          if (!kn[k] && n) add2.push(k, a / n, b / n, c / n);
+          if (wM[k] && gn) gA.push(k, ga / gn);
+        }
+        for (let q = 0; q < add2.length; q += 4) {
+          const k = add2[q];
+          TC[k * 4] = add2[q + 1];
+          TC[k * 4 + 1] = add2[q + 2];
+          TC[k * 4 + 2] = add2[q + 3];
+          kn[k] = 1;
+        }
+        for (let q = 0; q < gA.length; q += 2) {
+          TC[gA[q] * 4 + 3] = gA[q + 1];
+          wM[gA[q]] = 0;
+        }
+      }
+      {
+        const q = cc(RCOL.o);
+        for (let k = 0; k < kn.length; k++) if (!kn[k]) {
+          TC[k * 4] = q.r * 255;
+          TC[k * 4 + 1] = q.g * 255;
+          TC[k * 4 + 2] = q.b * 255;
+        }
+      }
+      const tL = gridTex(TC);
+      geo.addEventListener('dispose', () => tL.dispose());
+      const gm = shadeW(new THREE.MeshLambertMaterial({
+          vertexColors: true,
+          side: THREE.DoubleSide
+        }), 'ground', 1 / cs),
+        ob = gm.onBeforeCompile;
+      gm.customProgramCacheKey = () => 'soto-w-ground2';
+      gm.extensions = {
+        derivatives: true
+      };
+      gm.onBeforeCompile = sh => {
+        ob(sh);
+        sh.uniforms.tL = {
+          value: tL
+        };
+        sh.uniforms.uG = {
+          value: new THREE.Vector4(ox, oz, 1 / (NX * cs), 1 / (NZ * cs))
+        };
+        sh.uniforms.uM = {
+          value: 1 / wpm
+        };
+        sh.uniforms.uGr = {
+          value: new THREE.Color('#587a3e')
+        };
+        sh.uniforms.uCe = {
+          value: new THREE.Vector2(1 / NX, 1 / NZ)
+        };
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vNy;').replace('#include <begin_vertex>', '#include <begin_vertex>\n        vNy = normal.y;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tL;\nuniform vec4 uG;\nuniform vec2 uCe;\nuniform float uM;\nuniform vec3 uGr;\nvarying float vNy;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (vNy > 0.02) {
+          vec2 wm = vWP.xz * uM, gu = (vWP.xz - uG.xy) * uG.zw; float px = max(length(fwidth(wm)), 0.02), gk = 1.0 - smoothstep(0.15, 0.7, px);
+          float nA = sNz(wm * 0.013), nB = sNz(wm * 0.075), nC = sNz(wm * 0.34); vec2 wob = (vec2(sNz(wm * 0.045), sNz(wm * 0.045 + 17.0)) - 0.5) * uCe * 0.9;
+          vec4 q = texture2D(tL, gu + wob); float gr = smoothstep(0.4, 0.56, q.a + (nB - 0.5) * 0.42 + (nC - 0.5) * 0.2);
+          vec3 so = q.rgb * (0.9 + 0.12 * nB + 0.1 * nC); so *= 1.0 + 0.14 * gk * (sH(floor(wm * 3.0)) - 0.5);
+          vec2 sl = abs(fract(wm / 1.6) - 0.5); so *= 1.0 - 0.13 * gk * smoothstep(0.5, 0.58, nA) * max(step(0.47, sl.x), step(0.47, sl.y));
+          vec3 ga = uGr * (0.8 + 0.3 * nB + 0.16 * nC); ga = mix(ga, vec3(0.56, 0.52, 0.3), 0.42 * smoothstep(0.58, 0.8, nA * 0.6 + nB * 0.4)); ga *= 1.0 + 0.26 * gk * (sH(floor(wm * 3.6)) - 0.5);
+          diffuseColor.rgb = mix(so, ga, gr) * (1.0 - 0.2 * gr * (1.0 - gr) * 4.0 * 0.6);
+        }`);
+      };
+      const m = new THREE.Mesh(geo, gm);
       m.castShadow = m.receiveShadow = true;
       return m;
     };
@@ -4715,10 +4869,86 @@ window.SOTO_EURO = {
         })));
       }
     }
-    const watM = inst(FP ? watTop : B(1, 1, 1), shade(mat('#ffffff', 0, {
+    const watMt = mat('#ffffff', 0, {
       transparent: true,
       opacity: 0.92
-    }), 'water'), wat, (o, [x, z, wy, dp], col) => {
+    });
+    if (FP) {
+      // fondale: profondita addolcita e distanza dalla riva, una casella per cella
+      const N = NX * NZ,
+        isW = k => G.t[k] === 'w' || G.t[k] === 'x';
+      let D = new Float32Array(N).fill(-1);
+      wat.forEach(q => {
+        const i = Math.round((q[0] - ox) / cs - 0.5),
+          j = Math.round((q[1] - oz) / cs - 0.5);
+        D[j * NX + i] = q[3];
+      });
+      for (let ps = 0; ps < 4; ps++) {
+        const E = new Float32Array(N);
+        for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+          let a = 0,
+            n = 0;
+          for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
+            const ii = i + c,
+              jj = j + b;
+            if (ii < 0 || jj < 0 || ii >= NX || jj >= NZ) continue;
+            const v = D[jj * NX + ii];
+            if (v >= 0) {
+              a += v;
+              n++;
+            }
+          }
+          E[j * NX + i] = n ? a / n : -1;
+        }
+        D = E;
+      }
+      const TX = new Uint8Array(N * 4),
+        q = new THREE.Color();
+      for (let k = 0; k < N; k++) {
+        const d = Math.max(0, Math.min(6, D[k])),
+          a = Math.min(5, Math.floor(d));
+        q.copy(WDEP[a]).lerp(WDEP[a + 1], d - a);
+        TX[k * 4] = q.r * 255;
+        TX[k * 4 + 1] = q.g * 255;
+        TX[k * 4 + 2] = q.b * 255;
+        TX[k * 4 + 3] = isW(k) ? 0 : 255;
+      }
+      const tW = gridTex(TX),
+        river = id === 'lione',
+        lake = id === 'mantova';
+      watMt.userData.u = {
+        tW: {
+          value: tW
+        },
+        uG: {
+          value: new THREE.Vector4(ox, oz, 1 / (NX * cs), 1 / (NZ * cs))
+        },
+        uTint: {
+          value: new THREE.Color(river ? '#8fa386' : lake ? '#92b0aa' : '#90b0c2')
+        },
+        uFoam: {
+          value: river || lake ? 0.22 : 0.75
+        }
+      };
+      watTop.addEventListener('dispose', () => tW.dispose());
+      // le celle vicine condividono la quota agli angoli: niente fessure tra un quadrato e l'altro
+      const CW = NX + 1,
+        H = new Float32Array(CW * (NZ + 1)),
+        HN = new Uint8Array(H.length),
+        AH = new Float32Array(Math.max(1, wat.length) * 4),
+        ij = wat.map(w => [Math.round((w[0] - ox) / cs - 0.5), Math.round((w[1] - oz) / cs - 0.5)]);
+      ij.forEach(([i, j], n) => [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([a, b]) => {
+        const c = (j + b) * CW + i + a;
+        H[c] += wat[n][2];
+        HN[c]++;
+      }));
+      ij.forEach(([i, j], n) => [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([a, b], m) => {
+        const c = (j + b) * CW + i + a;
+        AH[n * 4 + m] = H[c] / HN[c] - wat[n][2];
+      }));
+      watTop.setAttribute('aH', new THREE.InstancedBufferAttribute(AH, 4));
+    }
+    const watM = inst(FP ? watTop : B(1, 1, 1), shade(watMt, FP ? 'sea' : 'water'), wat, (o, [x, z, wy, dp], col) => {
       o.position.set(x, (wy + BOT) / 2, z);
       o.scale.set(cs, wy - BOT, cs);
       col.copy(WDEP[dp]);
@@ -4753,14 +4983,104 @@ window.SOTO_EURO = {
       col.set('#b9b2c2');
     });
     const greens = ['#4f7f3a', '#5f9444', '#3f6e33'];
-    const treeM = inst(new THREE.IcosahedronGeometry(0.42, 0), FP ? shadeW(white(), 'tree', 1 / cs) : white(), trees, (o, [x, z, y, s], col) => {
-      o.position.set(x, y + 0.42 * s, z);
+    // Alberi: tronco e chioma irregolare (bitorzoli diversi per ogni albero, bordo frastagliato dal materiale). Abeti a Lione, cipressi nelle altre citta.
+    const treeGeo = kind => {
+      const P = [],
+        N = [],
+        K = [],
+        I = [],
+        vv = (x, y, z, nx, ny, nz, k) => {
+          const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+          P.push(x, y, z);
+          N.push(nx / l, ny / l, nz / l);
+          K.push(k);
+          return P.length / 3 - 1;
+        };
+      const n = coarse ? 6 : 7,
+        hT = kind === 'leaf' ? 0.42 : 0.24,
+        rT = kind === 'leaf' ? 0.045 : 0.032;
+      for (let a = 0; a < 3; a++) {
+        const t = a / 3 * Math.PI * 2,
+          u = (a + 1) / 3 * Math.PI * 2,
+          A = [Math.cos(t), Math.sin(t)],
+          Bq = [Math.cos(u), Math.sin(u)],
+          q = [vv(A[0] * rT, -0.12, A[1] * rT, A[0], 0, A[1], 1), vv(Bq[0] * rT, -0.12, Bq[1] * rT, Bq[0], 0, Bq[1], 1), vv(Bq[0] * rT * 0.7, hT, Bq[1] * rT * 0.7, Bq[0], 0, Bq[1], 1), vv(A[0] * rT * 0.7, hT, A[1] * rT * 0.7, A[0], 0, A[1], 1)];
+        I.push(q[0], q[2], q[1], q[0], q[3], q[2]);
+      }
+      const crown = (rx, ry, cy, prof) => {
+        const R = prof.length,
+          t0 = vv(0, cy + ry, 0, 0, 1, 0, 0),
+          rows = prof.map(([f, w], j) => {
+            const o = [];
+            for (let a = 0; a < n; a++) {
+              const t = (a + j % 2 * 0.5) / n * Math.PI * 2,
+                c = Math.cos(t),
+                q = Math.sin(t);
+              o.push(vv(c * rx * w, cy + ry * f, q * rx * w, c, f * (rx / ry) + 0.15, q, 0));
+            }
+            return o;
+          }),
+          b0 = vv(0, cy - ry, 0, 0, -1, 0, 0);
+        for (let a = 0; a < n; a++) {
+          const m = (a + 1) % n;
+          I.push(t0, rows[0][m], rows[0][a]);
+          for (let j = 0; j + 1 < R; j++) {
+            const U = rows[j],
+              L = rows[j + 1];
+            if (j % 2) I.push(U[a], U[m], L[m], U[a], L[m], L[a]);else I.push(U[a], U[m], L[a], U[m], L[m], L[a]);
+          }
+          I.push(b0, rows[R - 1][a], rows[R - 1][m]);
+        }
+      };
+      if (kind === 'leaf') crown(0.42, 0.36, 0.62, coarse ? [[0.55, 0.8], [-0.3, 0.98]] : [[0.68, 0.7], [0.02, 1.02], [-0.62, 0.74]]);else if (kind === 'cyp') crown(0.17, 0.6, 0.74, coarse ? [[0.3, 0.72], [-0.6, 0.95]] : [[0.5, 0.52], [-0.1, 0.95], [-0.7, 0.86]]);else [[0.32, 0.16, 0.62], [0.25, 0.46, 0.92], [0.16, 0.76, 1.28]].forEach(([rd, y0, y1]) => {
+        const t0 = vv(0, y1, 0, 0, 1, 0, 0),
+          o = [];
+        for (let a = 0; a < n; a++) {
+          const t = a / n * Math.PI * 2 + y0 * 3;
+          o.push(vv(Math.cos(t) * rd, y0, Math.sin(t) * rd, Math.cos(t), 0.55, Math.sin(t), 0));
+        }
+        for (let a = 0; a < n; a++) I.push(t0, o[(a + 1) % n], o[a]);
+      });
+      const q = new THREE.BufferGeometry();
+      q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      q.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+      q.setAttribute('aTr', new THREE.Float32BufferAttribute(K, 1));
+      q.setIndex(I);
+      return q;
+    };
+    const treeMat = () => {
+      const m = shadeW(white(), 'leaf', 1 / cs),
+        ob = m.onBeforeCompile;
+      m.customProgramCacheKey = () => 'soto-w-leaf';
+      m.extensions = {
+        derivatives: true
+      };
+      m.onBeforeCompile = sh => {
+        ob(sh);
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aTr;\nvarying float vTr;\nvarying float vTh;\nvarying vec3 vTn;').replace('#include <begin_vertex>', `#include <begin_vertex>
+        vTr = aTr; vTh = fract(sin(dot(instanceMatrix[3].xz, vec2(41.7, 289.3))) * 4375.85); vTn = mat3(modelMatrix) * (mat3(instanceMatrix) * normal);
+        transformed *= 1.0 + (1.0 - aTr) * 0.17 * vec3(sin(position.y * 13.0 + position.z * 9.0 + vTh * 40.0), 0.6 * sin(position.x * 11.0 + vTh * 70.0), cos(position.y * 11.0 + position.x * 10.0 + vTh * 90.0));`);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTr;\nvarying float vTh;\nvarying vec3 vTn;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (vTr > 0.5) diffuseColor.rgb = vec3(0.36, 0.27, 0.2) * (0.8 + 0.3 * sNz(vLP.xy * vec2(60.0, 14.0)));
+        else {
+          float lk = 1.0 - smoothstep(0.35, 1.0, fwidth(vLP.y) * 13.0 + fwidth(vLP.x) * 6.0), lf = 0.5 * (sNz(vLP.xy * 13.0 + vTh * 50.0) + sNz(vLP.zy * 13.0 + vTh * 90.0)), l2 = 0.3 * (sNz(vLP.xy * 36.0 + vTh * 20.0) + sNz(vLP.zy * 36.0)) + 0.2 * (sNz(vLP.xy * 84.0) + sNz(vLP.zy * 84.0 + vTh * 30.0));
+          float fc = abs(dot(normalize(vTn), normalize(camP - vWP))); if (fc < 0.42 * lk * smoothstep(0.4, 0.58, l2)) discard;
+          vec3 lc = diffuseColor.rgb; lc = mix(lc, vec3(dot(lc, vec3(0.35, 0.5, 0.15))) * vec3(0.98, 1.08, 0.6), 0.3) * mix(vec3(1.16, 1.04, 0.72), vec3(0.8, 0.96, 0.92), vTh);
+          float md = mix(0.5, lf, lk), m2 = mix(0.5, l2, lk); lc *= (0.5 + 0.62 * clamp(vTn.y * 0.5 / max(length(vTn), 0.001) + 0.5, 0.0, 1.0)) * (0.8 + 0.4 * md) * mix(1.0, 0.8 + 0.36 * smoothstep(0.34, 0.64, m2), lk); diffuseColor.rgb = lc;
+        }`);
+      };
+      return m;
+    };
+    const leafG = FP ? treeGeo('leaf') : new THREE.IcosahedronGeometry(0.42, 0),
+      coneG = FP ? treeGeo(id === 'lione' ? 'fir' : 'cyp') : new THREE.ConeGeometry(0.32, 1, 6);
+    const treeM = inst(leafG, FP ? treeMat() : white(), trees, (o, [x, z, y, s], col) => {
+      o.position.set(x, y + (FP ? 0 : 0.42 * s), z);
       o.scale.setScalar(s);
       o.rotation.y = r() * 3;
       col.set(greens[r() * 3 | 0]);
     });
-    const coneM = inst(new THREE.ConeGeometry(0.32, 1, 6), FP ? shadeW(white(), 'tree', 1 / cs) : white(), cones, (o, [x, z, y, q], col) => {
-      o.position.set(x, y + 0.62 * q, z);
+    const coneM = inst(coneG, FP ? treeMat() : white(), cones, (o, [x, z, y, q], col) => {
+      o.position.set(x, y + (FP ? 0 : 0.62 * q), z);
       o.scale.set(q, q * 1.25, q);
       col.set(['#2f5a34', '#3a6b3c', '#2a4f3a'][r() * 3 | 0]);
     });
@@ -5429,8 +5749,9 @@ window.SOTO_EURO = {
     g.add(carM);
     carM.add(busM);
     carM.add(litM);
-    g.add(inst(new THREE.IcosahedronGeometry(0.42, 0), white(), av, (o, [x, z, y, q], col) => {
-      o.position.set(x, y + 0.5 * q, z);
+    g.add(inst(FP ? treeGeo('leaf') : new THREE.IcosahedronGeometry(0.42, 0), FP ? treeMat() : white(), av, (o, [x, z, y, q], col) => {
+      o.position.set(x, y + (FP ? 0 : 0.5 * q), z);
+      o.rotation.y = x * 97;
       o.scale.setScalar(q);
       col.set(greens[r() * 3 | 0]);
     }));
@@ -5902,6 +6223,7 @@ window.SOTO_EURO = {
         j = Math.max(0, Math.min(NZ - 1, Math.floor((z - oz) / cs)));
       return j * NX + i;
     };
+    const lmTree = [];
     models.forEach(l => {
       const y = gy(cellOf(l.x, l.z)),
         lg = new THREE.Group();
@@ -5909,6 +6231,12 @@ window.SOTO_EURO = {
       if (LMX[l.model]) LMX[l.model](lg, 0, 0, 0);
       if (LMD[l.model]) LMD[l.model](lg, 0, 0, 0);
       if (LMR[l.model]) LMR[l.model](lg);
+      if (FP) lg.children.filter(m => m.isMesh && m.geometry.type === 'IcosahedronGeometry').forEach(m => {
+        lmTree.push([lg, m.position.clone(), m.geometry.parameters.radius]);
+        lg.remove(m);
+        m.geometry.dispose();
+        m.material.dispose();
+      });
       bakeLM(lg, l.model);
       const halo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
         map: warmTex,
@@ -5929,6 +6257,14 @@ window.SOTO_EURO = {
         if (hyp(l.x - x, l.z - z) < clearR * 0.8 * l.sc) top[j * NX + i] = Math.max(top[j * NX + i], y + ht);
       }
     });
+    if (lmTree.length) g.add(inst(treeGeo('leaf'), treeMat(), lmTree, (o, [lg, q, rad], col) => {
+      lg.updateMatrix();
+      q.applyMatrix4(lg.matrix);
+      o.position.set(q.x, lg.position.y + 0.004, q.z);
+      o.scale.setScalar(rad * 2.1 * lg.scale.x);
+      o.rotation.y = q.x * 97;
+      col.set('#4f7f3a');
+    }));
     if (seaCells.length > 150) for (let k = 0; k < 12; k++) {
       const [x, z, wy] = seaCells[r() * seaCells.length | 0],
         b = new THREE.Group();
@@ -5995,8 +6331,8 @@ window.SOTO_EURO = {
       sizeK: SK,
       winU: FP ? fpM.userData.pitch : 0,
       water: watM,
-      nWater: wat.length,
-      wave: wat,
+      nWater: FP ? 0 : wat.length,
+      wave: FP ? null : wat,
       lampMat,
       poolMat,
       clouds,
