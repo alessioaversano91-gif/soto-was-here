@@ -2185,6 +2185,125 @@ window.SOTO_EURO = {
     }
     geo.setAttribute('normal', new THREE.BufferAttribute(N8, 3, true));
   }
+  // Divide una mesh grande in riquadri: la scheda grafica salta quelli fuori dall'inquadratura. I vertici restano condivisi, l'aspetto non cambia.
+  // keep: vertici da tenere anche da lontanissimo; gli altri triangoli vanno in coda e sui telefoni si saltano nella vista d'insieme.
+  function tile(m, ts, keep) {
+    const grp = new THREE.Group(),
+      geo = m.geometry;
+    grp.userData = m.userData;
+    const put = (part, bx) => {
+      part.castShadow = m.castShadow;
+      part.receiveShadow = m.receiveShadow;
+      part.renderOrder = m.renderOrder;
+      part.frustumCulled = true;
+      part.geometry.boundingBox = bx;
+      part.geometry.boundingSphere = bx.getBoundingSphere(new THREE.Sphere());
+      grp.add(part);
+    };
+    const key = (x, z) => (Math.floor(x / ts) + 64) * 128 + Math.floor(z / ts) + 64;
+    if (m.isInstancedMesh) {
+      const M4 = m.instanceMatrix.array,
+        L = new Map();
+      geo.computeBoundingSphere();
+      const br = geo.boundingSphere.radius + geo.boundingSphere.center.length();
+      for (let k = 0; k < m.count; k++) {
+        const q = key(M4[k * 16 + 12], M4[k * 16 + 14]);
+        const l = L.get(q);
+        if (l) l.push(k);else L.set(q, [k]);
+      }
+      L.forEach(l => {
+        const g2 = new THREE.BufferGeometry();
+        Object.keys(geo.attributes).forEach(a => g2.setAttribute(a, geo.attributes[a]));
+        if (geo.index) g2.setIndex(geo.index);
+        const n = new THREE.InstancedMesh(g2, m.material, l.length),
+          A = n.instanceMatrix.array,
+          C0 = m.instanceColor && m.instanceColor.array,
+          C1 = C0 && new Float32Array(l.length * 3),
+          bx = new THREE.Box3();
+        const bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
+        for (let i = 0; i < l.length; i++) {
+          const k = l[i],
+            o = k * 16;
+          for (let e = 0; e < 16; e++) A[i * 16 + e] = M4[o + e];
+          if (C0) for (let e = 0; e < 3; e++) C1[i * 3 + e] = C0[k * 3 + e];
+          const sc = br * Math.sqrt(Math.max(M4[o] * M4[o] + M4[o + 1] * M4[o + 1] + M4[o + 2] * M4[o + 2], M4[o + 4] * M4[o + 4] + M4[o + 5] * M4[o + 5] + M4[o + 6] * M4[o + 6], M4[o + 8] * M4[o + 8] + M4[o + 9] * M4[o + 9] + M4[o + 10] * M4[o + 10]));
+          for (let e = 0; e < 3; e++) {
+            const v = M4[o + 12 + e];
+            if (v - sc < bb[e]) bb[e] = v - sc;
+            if (v + sc > bb[e + 3]) bb[e + 3] = v + sc;
+          }
+        }
+        bx.min.set(bb[0], bb[1], bb[2]);
+        bx.max.set(bb[3], bb[4], bb[5]);
+        if (C1) n.instanceColor = new THREE.InstancedBufferAttribute(C1, 3);
+        put(n, bx);
+      });
+      return grp;
+    }
+    const P = geo.attributes.position.array,
+      I = geo.index ? geo.index.array : null,
+      nt = (I ? I.length : P.length / 3) / 3,
+      K = new Uint16Array(nt),
+      C = new Uint32Array(16384),
+      slot = new Int16Array(16384).fill(-1),
+      B2 = [],
+      iv = 1 / ts;
+    for (let t = 0; t < nt; t++) {
+      const a = (I ? I[t * 3] : t * 3) * 3,
+        q = (P[a] * iv + 64 | 0) * 128 + (P[a + 2] * iv + 64 | 0);
+      K[t] = q;
+      C[q]++;
+    }
+    for (let q = 0; q < 16384; q++) if (C[q]) {
+      slot[q] = B2.length;
+      B2.push({
+        ix: new Uint32Array(C[q] * 3),
+        n: 0,
+        b: new Float32Array([1e9, 1e9, 1e9, -1e9, -1e9, -1e9])
+      });
+    }
+    const go = t => {
+      const o = B2[slot[K[t]]],
+        b = o.b,
+        ix = o.ix;
+      let n = o.n;
+      for (let e = 0; e < 3; e++) {
+        const v = I ? I[t * 3 + e] : t * 3 + e,
+          a = v * 3,
+          x = P[a],
+          y = P[a + 1],
+          z = P[a + 2];
+        ix[n++] = v;
+        if (x < b[0]) b[0] = x;
+        if (y < b[1]) b[1] = y;
+        if (z < b[2]) b[2] = z;
+        if (x > b[3]) b[3] = x;
+        if (y > b[4]) b[4] = y;
+        if (z > b[5]) b[5] = z;
+      }
+      o.n = n;
+    };
+    if (keep) {
+      const later = new Uint32Array(nt);
+      let nl = 0;
+      for (let t = 0; t < nt; t++) if (keep(I ? I[t * 3] : t * 3)) go(t);else later[nl++] = t;
+      B2.forEach(o => {
+        o.far = o.n;
+      });
+      for (let k = 0; k < nl; k++) go(later[k]);
+    } else for (let t = 0; t < nt; t++) go(t);
+    B2.forEach(o => {
+      const g2 = new THREE.BufferGeometry();
+      Object.keys(geo.attributes).forEach(a => g2.setAttribute(a, geo.attributes[a]));
+      g2.setIndex(new THREE.BufferAttribute(o.ix, 1));
+      const q = new THREE.Mesh(g2, m.material);
+      if (keep) q.userData.far = o.far || 0;
+      put(q, new THREE.Box3(new THREE.Vector3(o.b[0], o.b[1], o.b[2]), new THREE.Vector3(o.b[3], o.b[4], o.b[5])));
+    });
+    const f = grp.children[0];
+    if (f && geo._listeners && geo._listeners.dispose) geo._listeners.dispose.forEach(h => f.geometry.addEventListener('dispose', () => h({}))); // texture legate al terreno
+    return grp;
+  }
   function inst(geo, material, list, fn) {
     const m = new THREE.InstancedMesh(geo, material, Math.max(1, list.length));
     m.count = list.length;
@@ -4001,6 +4120,46 @@ window.SOTO_EURO = {
           if (up >= 0) tri(a, b, c2);else tri(a, c2, b);
         });
       };
+      const slim = (R, tol) => {
+        if (R.length < 6) return R;
+        let far = 0,
+          fd = -1;
+        for (let a = 1; a < R.length; a++) {
+          const d = hyp(R[a][0] - R[0][0], R[a][1] - R[0][1]);
+          if (d > fd) {
+            fd = d;
+            far = a;
+          }
+        }
+        const n = R.length,
+          keep = new Uint8Array(n + 1),
+          at = k => R[k % n],
+          st = [[0, far], [far, n]];
+        keep[0] = keep[far] = 1;
+        while (st.length) {
+          const [a, b] = st.pop(),
+            A = at(a),
+            Bq = at(b),
+            dx = Bq[0] - A[0],
+            dz = Bq[1] - A[1],
+            L = hyp(dx, dz) || 1e-9;
+          let m = -1,
+            md = tol;
+          for (let k = a + 1; k < b; k++) {
+            const d = Math.abs((at(k)[0] - A[0]) * dz - (at(k)[1] - A[1]) * dx) / L;
+            if (d > md) {
+              md = d;
+              m = k;
+            }
+          }
+          if (m >= 0) {
+            keep[m] = 1;
+            st.push([a, m], [m, b]);
+          }
+        }
+        const o = R.filter((q, k) => keep[k]);
+        return o.length >= 4 ? o : R;
+      };
       const chP = coarse ? 0.12 : 0.3;
       let tS = performance.now();
       for (let q = 0; q < D.length;) {
@@ -4030,6 +4189,8 @@ window.SOTO_EURO = {
           }
           if (a2 > 0 === (rn === 0)) R.reverse();
         });
+        // telefoni: contorni semplificati (dettagli sotto 1,8 m), invisibili a quella risoluzione
+        if (coarse) for (let a = 0; a < rings.length; a++) rings[a] = slim(rings[a], 1.8 * wpm);
         const O = rings[0];
         let cx = 0,
           cz = 0;
@@ -5064,7 +5225,7 @@ window.SOTO_EURO = {
         if (vTr > 0.5) diffuseColor.rgb = vec3(0.36, 0.27, 0.2) * (0.8 + 0.3 * sNz(vLP.xy * vec2(60.0, 14.0)));
         else {
           float lk = 1.0 - smoothstep(0.35, 1.0, fwidth(vLP.y) * 13.0 + fwidth(vLP.x) * 6.0), lf = 0.5 * (sNz(vLP.xy * 13.0 + vTh * 50.0) + sNz(vLP.zy * 13.0 + vTh * 90.0)), l2 = 0.3 * (sNz(vLP.xy * 36.0 + vTh * 20.0) + sNz(vLP.zy * 36.0)) + 0.2 * (sNz(vLP.xy * 84.0) + sNz(vLP.zy * 84.0 + vTh * 30.0));
-          float fc = abs(dot(normalize(vTn), normalize(camP - vWP))); if (fc < 0.42 * lk * smoothstep(0.4, 0.58, l2)) discard;
+${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP - vWP))); if (fc < 0.42 * lk * smoothstep(0.4, 0.58, l2)) discard;
           vec3 lc = diffuseColor.rgb; lc = mix(lc, vec3(dot(lc, vec3(0.35, 0.5, 0.15))) * vec3(0.98, 1.08, 0.6), 0.3) * mix(vec3(1.16, 1.04, 0.72), vec3(0.8, 0.96, 0.92), vTh);
           float md = mix(0.5, lf, lk), m2 = mix(0.5, l2, lk); lc *= (0.5 + 0.62 * clamp(vTn.y * 0.5 / max(length(vTn), 0.001) + 0.5, 0.0, 1.0)) * (0.8 + 0.4 * md) * mix(1.0, 0.8 + 0.36 * smoothstep(0.34, 0.64, m2), lk); diffuseColor.rgb = lc;
         }`);
@@ -5073,6 +5234,14 @@ window.SOTO_EURO = {
     };
     const leafG = FP ? treeGeo('leaf') : new THREE.IcosahedronGeometry(0.42, 0),
       coneG = FP ? treeGeo(id === 'lione' ? 'fir' : 'cyp') : new THREE.ConeGeometry(0.32, 1, 6);
+    if (coarse && FP) [trees, cones].forEach(L => {
+      let w = 0;
+      for (let k = 0; k < L.length; k++) if (k % 5 < 3) {
+        L[w] = L[k];
+        L[w++][3] *= 1.12;
+      }
+      L.length = w;
+    }); // telefoni: tre alberi su cinque, appena piu grandi
     const treeM = inst(leafG, FP ? treeMat() : white(), trees, (o, [x, z, y, s], col) => {
       o.position.set(x, y + (FP ? 0 : 0.42 * s), z);
       o.scale.setScalar(s);
@@ -5084,8 +5253,27 @@ window.SOTO_EURO = {
       o.scale.set(q, q * 1.25, q);
       col.set(['#2f5a34', '#3a6b3c', '#2a4f3a'][r() * 3 | 0]);
     });
-    (FP ? [terrM, watM, brM, fpM, treeM, coneM] : [terrM, watM, brM, bldM, roofM, gabM, treeM, coneM]).forEach(m => g.add(m));
-    if (rdM) g.add(rdM);
+    const TSZ = Math.max(NX, NZ) * cs / 9,
+      pickT = [];
+    if (FP) {
+      const aW = fpM.geometry.attributes.aW.array,
+        aR = rdM && rdM.geometry.attributes.aR.array,
+        kW = coarse ? v => aW[v * 4 + 3] > 0 || aW[v * 4 + 3] < -7.5 / 64 : null,
+        kR = coarse ? v => aR[v * 4 + 2] > 1.5 && aR[v * 4 + 2] < 3.5 : null;
+      [terrM, fpM].forEach(m => {
+        const q = tile(m, TSZ, m === fpM ? kW : null);
+        pickT.push(...q.children);
+        g.add(q);
+      });
+      g.add(watM);
+      g.add(brM);
+      g.add(tile(treeM, TSZ * 1.5));
+      g.add(tile(coneM, TSZ * 1.5));
+      if (rdM) g.add(tile(rdM, TSZ, kR));
+    } else {
+      [terrM, watM, brM, bldM, roofM, gabM, treeM, coneM].forEach(m => g.add(m));
+      if (rdM) g.add(rdM);
+    }
     if (FP && (id === 'genova' || id === 'marsiglia')) {
       const D = Math.max(NX, NZ) * cs * 0.16,
         P = [],
@@ -6144,12 +6332,12 @@ window.SOTO_EURO = {
     });
     propM.frustumCulled = false;
     g.add(propM);
-    det.add(quiet(inst(B(1, 1, 1), white(), dbox, (o, [x, y, z, sx, sy, sz, c, ry], col) => {
+    det.add(tile(quiet(inst(B(1, 1, 1), white(), dbox, (o, [x, y, z, sx, sy, sz, c, ry], col) => {
       o.position.set(x, y, z);
       o.rotation.set(0, ry || 0, 0);
       o.scale.set(sx, sy, sz);
       col.set(c);
-    })));
+    })), TSZ));
     det.add(quiet(inst(new THREE.ConeGeometry(0.5, 0.3, 8), white(), umb, (o, [x, y, z, c], col) => {
       o.position.set(x, y + cs * 0.45, z);
       o.scale.setScalar(cs * 0.75);
@@ -6197,8 +6385,8 @@ window.SOTO_EURO = {
       for (let q = 0; q < n; q++) {
         const m = new THREE.Mesh(B(0.9 + r() * 0.9, 0.22 + r() * 0.16, 0.55 + r() * 0.5), cm);
         m.position.set((q - (n - 1) / 2) * 0.6 + (r() - 0.5) * 0.3, (r() - 0.5) * 0.18, (r() - 0.5) * 0.45);
-        m.castShadow = true;
-        cg.add(m);
+        m.castShadow = !FP;
+        cg.add(m); // nelle citta reali l'ombra delle nuvole la fanno gia i materiali
       }
       cg.position.set((-15 + r() * 30) * SK, 7 + r() * 2.5, (r() - 0.5) * NZ * cs * 0.8);
       g.add(cg);
@@ -6308,7 +6496,12 @@ window.SOTO_EURO = {
       o.scale.setScalar(sz);
       col.set('#ffffff');
     })));
+    const farL = [];
+    if (coarse) g.traverse(o => {
+      if (o.userData.far !== undefined && o.isMesh) farL.push(o);
+    });
     return {
+      farL,
       beamM,
       glowMat,
       brg: barges.map(([i, j]) => [ox + (i + 0.5) * cs, oz + (j + 0.5) * cs]),
@@ -6326,7 +6519,7 @@ window.SOTO_EURO = {
       toWorld: M.toWorld,
       toLatLon: M.toLatLon,
       labels,
-      pick: FP ? [terrM, watM, brM, fpM] : [terrM, watM, brM, bldM, roofM, gabM],
+      pick: FP ? [...pickT, watM, brM] : [terrM, watM, brM, bldM, roofM, gabM],
       half: Math.hypot(NX * cs, NZ * cs) / 2,
       sizeK: SK,
       winU: FP ? fpM.userData.pitch : 0,
@@ -6449,8 +6642,9 @@ window.SOTO_EURO = {
       this.camera = new THREE.PerspectiveCamera(28, 1, 1, 500);
       this.hemi = new THREE.HemisphereLight();
       this.sun = new THREE.DirectionalLight();
+      this.lite = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
       this.sun.castShadow = true;
-      const sm = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 1024 : 4096;
+      const sm = this.lite ? 1024 : 4096;
       this.sun.shadow.mapSize.set(sm, sm);
       Object.assign(this.sun.shadow.camera, {
         left: -20,
@@ -6553,6 +6747,8 @@ window.SOTO_EURO = {
       const tick = () => {
         this.raf = requestAnimationFrame(tick);
         this.lastF = performance.now();
+        // telefoni: quando nessuno tocca la mappa bastano 30 fotogrammi al secondo (meno calore e batteria)
+        if (this.lite && this.view === 'city' && !this.fly && !this.grow && this.lastF - (this.lastI || 0) > 2000 && (this.skp = !this.skp)) return;
         try {
           this.frame();
         } catch (e) {
@@ -6613,7 +6809,7 @@ window.SOTO_EURO = {
       const name = this.opts.light === 'auto' ? this.autoL || 'tramonto' : this.opts.light,
         L = LIGHT[name] || LIGHT.tramonto;
       this.lightName = LIGHT[name] ? name : 'tramonto';
-      this.shDirty = 260;
+      this.shDirty = 2;
       this.tg = {
         sky: new THREE.Color(L.sky),
         gnd: new THREE.Color(L.gnd),
@@ -6719,7 +6915,7 @@ window.SOTO_EURO = {
       this.controls.minDistance = c.winU ? 2.5 : 4;
       this.lit = false;
       this.applyOpts();
-      this.shDirty = 200;
+      this.shDirty = 3;
       c.group.scale.y = 0.01;
       this.grow = {
         t0: null
@@ -6812,6 +7008,7 @@ window.SOTO_EURO = {
           if (k >= 1) {
             this.city.group.scale.y = 1;
             this.grow = null;
+            this.shDirty = 2;
           }
         }
         if (this.fly) {
@@ -6938,10 +7135,25 @@ window.SOTO_EURO = {
           }
           W.instanceColor.needsUpdate = true;
         }
-        this.fN = (this.fN || 0) + 1;
-        if (this.grow || this.shDirty > 0 || this.fN % 5 === 0) {
+        this.fN = (this.fN || 0) + 1; // Le ombre si ricalcolano solo se il sole si e spostato o la citta sta crescendo: prima si rifacevano ogni 5 fotogrammi anche da ferme.
+        const sP = this.sun.position,
+          mv = !this.shP || this.shP.distanceToSquared(sP) > 0.0009;
+        if (this.grow || mv) this.shDirty = Math.max(this.shDirty || 0, 1);
+        if (this.shDirty > 0 && this.fN % (this.lite ? 10 : 3) === 0) {
           this.renderer.shadowMap.needsUpdate = true;
-          if (this.shDirty > 0) this.shDirty--;
+          (this.shP || (this.shP = sP.clone())).copy(sP);
+          this.shDirty = this.grow ? 1 : this.shDirty - 1;
+        }
+        if (c.farL && c.farL.length) {
+          // telefoni, vista d'insieme: muri e vicoli piu piccoli di un pixel non si disegnano (le ombre si calcolano sempre intere)
+          const fr = c.wpmU * this.renderer.domElement.height / (2 * cd * 0.2493) < 0.075 && !this.renderer.shadowMap.needsUpdate;
+          if (fr !== this.farOn || this.farC !== c) {
+            this.farOn = fr;
+            this.farC = c;
+            c.farL.forEach(o => {
+              o.geometry.setDrawRange(0, fr ? o.userData.far : Infinity);
+            });
+          }
         }
         this.renderer.render(this.scene, this.camera);
         this.placeMarkers(t);

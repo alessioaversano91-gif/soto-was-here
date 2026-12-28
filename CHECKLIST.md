@@ -355,3 +355,13 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 - [x] Tolto il ricalcolo continuo dei colori dell'acqua, cella per cella
 - [x] app.js +17 KB, nessun altro dato. A misura di telefono: apertura di Marsiglia +0,1–0,45 s; disegno del fotogramma +3–27% secondo la vista (rendering via software, indicativo)
 - [ ] Provato da Alessio su telefono: lento. Accettato per ora, la presentazione ufficiale sara su PC
+
+## Versione leggera per telefono (28 dicembre) — in prova sul ramo mobile-leggero
+- [x] Città divisa in riquadri: si disegna solo quello che è inquadrato (telefono e PC)
+- [x] Ombre ricalcolate solo quando si muove il sole, non più di continuo (telefono e PC)
+- [x] Solo telefono: 3 alberi su 5 (un po' più grandi), contorni degli edifici semplificati, da lontano niente muretti e strade minori, 30 fotogrammi al secondo a mappa ferma
+- [x] PC: stessa grafica di prima; unica differenza, l'ombra delle nuvole è solo quella sfumata sul terreno
+- [x] Lavoro per fotogramma, rendering via software (indicativo): telefono circa -30/-60%, PC da 0 a -39% secondo la vista
+- [x] Apertura di Marsiglia a misura di telefono: circa 0,3 s in più (su 5,5)
+- [x] Prove in locale: caccia, Cerca qui, inglese, cambio luce, tocco sulla mappa, artifact
+- [ ] Da provare su un telefono vero
