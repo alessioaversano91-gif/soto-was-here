@@ -5128,19 +5128,25 @@ window.SOTO_EURO = {
         if (!list.length) return;
         const m = new THREE.InstancedMesh(ge, mt, list.length),
           o = new THREE.Object3D(),
-          c = new THREE.Color();
+          c = new THREE.Color(),
+          bb = new THREE.Box3();
+        let big = 0;
         list.forEach((q, k) => {
           o.rotation.set(0, 0, 0);
           fn(o, q, c);
           o.updateMatrix();
           m.setMatrixAt(k, o.matrix);
           m.setColorAt(k, c);
+          bb.expandByPoint(o.position);
+          big = Math.max(big, o.scale.x, o.scale.y, o.scale.z);
         });
+        ge.boundingSphere = bb.getBoundingSphere(new THREE.Sphere());
+        ge.boundingSphere.radius += big * 2;
         m.castShadow = m.receiveShadow = true;
-        m.frustumCulled = false;
         g.add(m);
         return m;
       },
+      // fuori inquadratura non si disegna
       // barche in secca, bagnanti, ombrelloni, tende bianche, barchette nella cala
       props() {
         if (P.props) return P.props(api);

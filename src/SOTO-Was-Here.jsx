@@ -1835,7 +1835,7 @@ slab(563, 34, 0.6, 46, 0.4, 3, '#a89c88', 0.12); ferry(556, 26, 0.12, 27); ferry
         const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.BufferAttribute(WP, 3)); wg.setAttribute('color', new THREE.BufferAttribute(WC, 3)); wg.computeVertexNormals(); const wm = new THREE.Mesh(wg, mats.wall); wm.castShadow = wm.receiveShadow = true;
         return [m, sm, wm];
       },
-      inst(g, ge, mt, list, fn) { if (!list.length) return; const m = new THREE.InstancedMesh(ge, mt, list.length), o = new THREE.Object3D(), c = new THREE.Color(); list.forEach((q, k) => { o.rotation.set(0, 0, 0); fn(o, q, c); o.updateMatrix(); m.setMatrixAt(k, o.matrix); m.setColorAt(k, c); }); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); return m; },
+      inst(g, ge, mt, list, fn) { if (!list.length) return; const m = new THREE.InstancedMesh(ge, mt, list.length), o = new THREE.Object3D(), c = new THREE.Color(), bb = new THREE.Box3(); let big = 0; list.forEach((q, k) => { o.rotation.set(0, 0, 0); fn(o, q, c); o.updateMatrix(); m.setMatrixAt(k, o.matrix); m.setColorAt(k, c); bb.expandByPoint(o.position); big = Math.max(big, o.scale.x, o.scale.y, o.scale.z); }); ge.boundingSphere = bb.getBoundingSphere(new THREE.Sphere()); ge.boundingSphere.radius += big * 2; m.castShadow = m.receiveShadow = true; g.add(m); return m; }, // fuori inquadratura non si disegna
       // barche in secca, bagnanti, ombrelloni, tende bianche, barchette nella cala
       props() {
         if (P.props) return P.props(api);
