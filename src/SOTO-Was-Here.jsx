@@ -1802,7 +1802,8 @@ window.SOTO_EURO = { nx: 440, ny: 280, lon0: -12, lat1: 62, W: 0.1, r: "0z0z0z0P
           }
         }
         for (const d0 of [7.5, 5.8, 4.4, 3.2, 2.2]) { const d = d0 * wpm, I = S.map((R) => inset(R, d)); if (!(sA(I[0]) < 0 && -sA(I[0]) > 0.02 * ar && I.every((R, k) => R.every((pt) => pip(pt[0], pt[1], O)) && (k === 0 || sA(R) > 0)))) continue;
-          let good = true; for (let k = 0; k < S.length && good; k++) for (let a = 0; a < S[k].length; a++) { const b = (a + 1) % S[k].length; if ((S[k][b][0] - S[k][a][0]) * (I[k][b][0] - I[k][a][0]) + (S[k][b][1] - S[k][a][1]) * (I[k][b][1] - I[k][a][1]) <= 0) { good = false; break; } } if (!good) continue;
+          let good = true; for (let k = 0; k < S.length && good; k++) for (let a = 0; a < S[k].length; a++) { const b = (a + 1) % S[k].length; if ((S[k][b][0] - S[k][a][0]) * (I[k][b][0] - I[k][a][0]) + (S[k][b][1] - S[k][a][1]) * (I[k][b][1] - I[k][a][1]) <= 0) { good = false; break; } } if (good && I.length > 1) for (let k = 1; k < I.length && good; k++) { if (!I[k].every((q) => pip(q[0], q[1], I[0])) || I[0].some((q) => pip(q[0], q[1], I[k]))) good = false; for (let m = k + 1; m < I.length && good; m++) if (I[m].some((q) => pip(q[0], q[1], I[k])) || I[k].some((q) => pip(q[0], q[1], I[m]))) good = false; } // i cortili restano aperti
+          if (!good) continue;
           const E = S.map((R) => inset(R, -e)), rh = Math.min(5 * hU, d * SL), yT = yR + rh, mns = (id === 'lione' || id === 'marsiglia') && d0 < 5 ? 1 : 0; dark(); E.forEach((R) => fasc(R, yE)); col.copy(roofC);
           E.forEach((R, rn) => { const Q = I[rn]; for (let a = 0; a < R.length; a++) { const b = (a + 1) % R.length, L = hyp(R[b][0] - R[a][0], R[b][1] - R[a][1]) / wpm, Lt = hyp(Q[b][0] - Q[a][0], Q[b][1] - Q[a][1]) / wpm, v0 = V(R[a][0], yE, R[a][1], 0, 0, sd + mns, 2), v1 = V(R[b][0], yE, R[b][1], L, 0, sd + mns, 2), v2 = V(Q[b][0], yT, Q[b][1], (L + Lt) / 2, 1, sd + mns, 2), v3 = V(Q[a][0], yT, Q[a][1], (L - Lt) / 2, 1, sd + mns, 2); tri(v0, v1, v2); tri(v0, v2, v3); } });
           if (ar > 520 * wpm * wpm) col.set(['#8f8a85', '#9b958d', '#837f7e'][(r() * 3) | 0]); else col.lerp(GREY, 0.3).multiplyScalar(0.94); flatTop(I, yT, 1, sd); const n = 1 + ((r() * Math.min(4, ar / (260 * wpm * wpm))) | 0); for (let k = 0; k < n; k++) { const Q = I[0], a = (r() * Q.length) | 0, t = r(), b = (a + 1) % Q.length, x = Q[a][0] + (Q[b][0] - Q[a][0]) * t, z = Q[a][1] + (Q[b][1] - Q[a][1]) * t; chim(x, z, yT); }
@@ -2151,7 +2152,7 @@ ${HQ ? `        float tyV = vR.z > 19.5 ? vR.z - 20.0 : vR.z, clo = 8.0, raw = 8
               ln = max(ln, rB(abs(vJ - 2.6), 1.5, fj) * rB(abs(fract(x / 1.0) - 0.5), 0.25, fx) * step(ax, hwm - 0.3));
               if (mp) { ln *= step(raw, 0.0) * step(ax, hwm);
                 // spazio tra due carreggiate: isola zebrata
-                float is = smoothstep(1.3, 1.5, raw) * step(clo, -0.5), pf = max(fwidth(wm.x + wm.y), 0.02); ln = max(ln, 0.75 * is * max(rB(abs(fract((wm.x + wm.y) / 2.6) - 0.5) * 2.6, 0.32, pf), 1.0 - smoothstep(0.1, 0.16, abs(raw - 1.45)))); }
+                float is = smoothstep(1.85, 2.0, raw) * step(clo, -0.5), pf = max(fwidth(wm.x + wm.y), 0.02); ln = max(ln, 0.75 * is * max(rB(abs(fract((wm.x + wm.y) / 2.6) - 0.5) * 2.6, 0.32, pf), 1.0 - smoothstep(0.08, 0.14, abs(raw - 1.95)))); }
               rc = mix(rc, vec3(0.88, 0.87, 0.84), ln * (0.62 + 0.3 * sNz(wm * 1.7)) * (0.86 + 0.14 * step(0.3, sH(floor(wm * 7.0)))));
             }
           } else if (ty > 3.5) {

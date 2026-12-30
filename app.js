@@ -4322,6 +4322,10 @@ window.SOTO_EURO = {
               break;
             }
           }
+          if (good && I.length > 1) for (let k = 1; k < I.length && good; k++) {
+            if (!I[k].every(q => pip(q[0], q[1], I[0])) || I[0].some(q => pip(q[0], q[1], I[k]))) good = false;
+            for (let m = k + 1; m < I.length && good; m++) if (I[m].some(q => pip(q[0], q[1], I[k])) || I[k].some(q => pip(q[0], q[1], I[m]))) good = false;
+          } // i cortili restano aperti
           if (!good) continue;
           const E = S.map(R => inset(R, -e)),
             rh = Math.min(5 * hU, d * SL),
@@ -5719,7 +5723,7 @@ ${HQ ? `        float tyV = vR.z > 19.5 ? vR.z - 20.0 : vR.z, clo = 8.0, raw = 8
               ln = max(ln, rB(abs(vJ - 2.6), 1.5, fj) * rB(abs(fract(x / 1.0) - 0.5), 0.25, fx) * step(ax, hwm - 0.3));
               if (mp) { ln *= step(raw, 0.0) * step(ax, hwm);
                 // spazio tra due carreggiate: isola zebrata
-                float is = smoothstep(1.3, 1.5, raw) * step(clo, -0.5), pf = max(fwidth(wm.x + wm.y), 0.02); ln = max(ln, 0.75 * is * max(rB(abs(fract((wm.x + wm.y) / 2.6) - 0.5) * 2.6, 0.32, pf), 1.0 - smoothstep(0.1, 0.16, abs(raw - 1.45)))); }
+                float is = smoothstep(1.85, 2.0, raw) * step(clo, -0.5), pf = max(fwidth(wm.x + wm.y), 0.02); ln = max(ln, 0.75 * is * max(rB(abs(fract((wm.x + wm.y) / 2.6) - 0.5) * 2.6, 0.32, pf), 1.0 - smoothstep(0.08, 0.14, abs(raw - 1.95)))); }
               rc = mix(rc, vec3(0.88, 0.87, 0.84), ln * (0.62 + 0.3 * sNz(wm * 1.7)) * (0.86 + 0.14 * step(0.3, sH(floor(wm * 7.0)))));
             }
           } else if (ty > 3.5) {
