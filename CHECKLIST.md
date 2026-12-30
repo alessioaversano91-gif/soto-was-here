@@ -367,3 +367,12 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 - [x] Provato da Alessio su telefono: ancora un po' lento, accettato per ora
 - [ ] Più avanti: capire dove alleggerire ancora la versione telefono (apertura e disegno), misurando su un telefono vero
 - [ ] Ultima settimana prima della presentazione (data da definire): sito in revisione, solo controlli e correzioni
+
+## Apertura più rapida su telefono (29 dicembre) — online dal 30 dicembre
+- [x] Solo telefono: la città si vede subito a blocchi (terreno, acqua, palazzi semplificati), poi entrano edifici veri, strade, alberi e monumenti senza spostare l'inquadratura; scritta «Aggiungo i dettagli…» finché non è completa
+- [x] Costruzione delle strade spezzata in tratti brevi; mentre la città si completa si disegnano meno fotogrammi
+- [x] PC invariato: immagini identiche a prima nelle 4 città, nessuna anteprima; identica anche la città finita su telefono
+- [x] Trovati e corretti prima della pubblicazione: pagina che si rompeva cambiando città, strade mancanti dopo la prima linea ferroviaria
+- [x] Prove in locale: cambio città a metà costruzione, tocco e zoom durante l'anteprima, link a un punto, caccia, Cerca qui, inglese, artifact
+- [x] Provata da Alessio su telefono: ancora lenta, livello accettabile
+- [ ] Zoom su telefono: ancora da misurare e alleggerire

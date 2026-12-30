@@ -2301,7 +2301,7 @@ window.SOTO_EURO = {
       put(q, new THREE.Box3(new THREE.Vector3(o.b[0], o.b[1], o.b[2]), new THREE.Vector3(o.b[3], o.b[4], o.b[5])));
     });
     const f = grp.children[0];
-    if (f && geo._listeners && geo._listeners.dispose) geo._listeners.dispose.forEach(h => f.geometry.addEventListener('dispose', () => h({}))); // texture legate al terreno
+    if (f) f.geometry.addEventListener('dispose', () => geo.dispose()); // texture legate al terreno, e la mesh intera se era gia stata disegnata (anteprima)
     return grp;
   }
   function inst(geo, material, list, fn) {
@@ -4163,7 +4163,7 @@ window.SOTO_EURO = {
       const chP = coarse ? 0.12 : 0.3;
       let tS = performance.now();
       for (let q = 0; q < D.length;) {
-        if (performance.now() - tS > 40) {
+        if (performance.now() - tS > (coarse ? 24 : 40)) {
           yield 0;
           tS = performance.now();
         } // pausa breve: la pagina non si blocca
@@ -4445,17 +4445,231 @@ window.SOTO_EURO = {
       o.scale.set(cs, y - BOT, cs);
       tcol(col, c, pk);
     });
+    const watTop = new THREE.PlaneGeometry(1, 1);
+    watTop.rotateX(-Math.PI / 2);
+    watTop.translate(0, 0.5, 0);
+    if (FP) {
+      const P = [],
+        q4 = (xa, za, xb, zb, y) => P.push(xa, y, za, xa, BOT, za, xb, BOT, zb, xa, y, za, xb, BOT, zb, xb, y, zb);
+      for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+        if (i && j && i < NX - 1 && j < NZ - 1) continue;
+        const k = j * NX + i,
+          c = G.t[k];
+        if (c !== 'w' && c !== 'x') continue;
+        const y = gy(k) - WD,
+          x0 = ox + i * cs,
+          x1 = x0 + cs,
+          z0 = oz + j * cs,
+          z1 = z0 + cs;
+        if (i === 0) q4(x0, z0, x0, z1, y);
+        if (i === NX - 1) q4(x1, z1, x1, z0, y);
+        if (j === 0) q4(x1, z0, x0, z0, y);
+        if (j === NZ - 1) q4(x0, z1, x1, z1, y);
+      }
+      if (P.length) {
+        const ge = new THREE.BufferGeometry();
+        ge.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+        ge.computeVertexNormals();
+        g.add(new THREE.Mesh(ge, new THREE.MeshLambertMaterial({
+          color: '#2f66a3',
+          side: THREE.DoubleSide
+        })));
+      }
+    }
+    const watMt = mat('#ffffff', 0, {
+      transparent: true,
+      opacity: 0.92
+    });
+    if (FP) {
+      // fondale: profondita addolcita e distanza dalla riva, una casella per cella
+      const N = NX * NZ,
+        isW = k => G.t[k] === 'w' || G.t[k] === 'x';
+      let D = new Float32Array(N).fill(-1);
+      wat.forEach(q => {
+        const i = Math.round((q[0] - ox) / cs - 0.5),
+          j = Math.round((q[1] - oz) / cs - 0.5);
+        D[j * NX + i] = q[3];
+      });
+      for (let ps = 0; ps < 4; ps++) {
+        const E = new Float32Array(N);
+        for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+          let a = 0,
+            n = 0;
+          for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
+            const ii = i + c,
+              jj = j + b;
+            if (ii < 0 || jj < 0 || ii >= NX || jj >= NZ) continue;
+            const v = D[jj * NX + ii];
+            if (v >= 0) {
+              a += v;
+              n++;
+            }
+          }
+          E[j * NX + i] = n ? a / n : -1;
+        }
+        D = E;
+      }
+      const TX = new Uint8Array(N * 4),
+        q = new THREE.Color();
+      for (let k = 0; k < N; k++) {
+        const d = Math.max(0, Math.min(6, D[k])),
+          a = Math.min(5, Math.floor(d));
+        q.copy(WDEP[a]).lerp(WDEP[a + 1], d - a);
+        TX[k * 4] = q.r * 255;
+        TX[k * 4 + 1] = q.g * 255;
+        TX[k * 4 + 2] = q.b * 255;
+        TX[k * 4 + 3] = isW(k) ? 0 : 255;
+      }
+      const tW = gridTex(TX),
+        river = id === 'lione',
+        lake = id === 'mantova';
+      watMt.userData.u = {
+        tW: {
+          value: tW
+        },
+        uG: {
+          value: new THREE.Vector4(ox, oz, 1 / (NX * cs), 1 / (NZ * cs))
+        },
+        uTint: {
+          value: new THREE.Color(river ? '#8fa386' : lake ? '#92b0aa' : '#90b0c2')
+        },
+        uFoam: {
+          value: river || lake ? 0.22 : 0.75
+        }
+      };
+      watTop.addEventListener('dispose', () => tW.dispose());
+      // le celle vicine condividono la quota agli angoli: niente fessure tra un quadrato e l'altro
+      const CW = NX + 1,
+        H = new Float32Array(CW * (NZ + 1)),
+        HN = new Uint8Array(H.length),
+        AH = new Float32Array(Math.max(1, wat.length) * 4),
+        ij = wat.map(w => [Math.round((w[0] - ox) / cs - 0.5), Math.round((w[1] - oz) / cs - 0.5)]);
+      ij.forEach(([i, j], n) => [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([a, b]) => {
+        const c = (j + b) * CW + i + a;
+        H[c] += wat[n][2];
+        HN[c]++;
+      }));
+      ij.forEach(([i, j], n) => [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([a, b], m) => {
+        const c = (j + b) * CW + i + a;
+        AH[n * 4 + m] = H[c] / HN[c] - wat[n][2];
+      }));
+      watTop.setAttribute('aH', new THREE.InstancedBufferAttribute(AH, 4));
+    }
+    const watM = inst(FP ? watTop : B(1, 1, 1), shade(watMt, FP ? 'sea' : 'water'), wat, (o, [x, z, wy, dp], col) => {
+      o.position.set(x, (wy + BOT) / 2, z);
+      o.scale.set(cs, wy - BOT, cs);
+      col.copy(WDEP[dp]);
+    });
+    watM.castShadow = false;
     mark('terreno');
     yield 2;
+    // Telefoni: la citta si vede subito, a blocchi (terreno, acqua, un parallelepipedo per cella costruita); edifici veri, strade e dettagli entrano man mano.
+    const pv = coarse && FP ? new THREE.Group() : null,
+      TSZ = Math.max(NX, NZ) * cs / 9,
+      pickT = [];
+    let fpT = null,
+      rdT = null,
+      pvC = null,
+      pvB = null;
+    const kwF = aW => coarse ? v => aW[v * 4 + 3] > 0 || aW[v * 4 + 3] < -7.5 / 64 : null,
+      krF = aR => coarse ? v => aR[v * 4 + 2] > 1.5 && aR[v * 4 + 2] < 3.5 : null;
+    if (pv) {
+      const cl = [],
+        pT = top.slice(),
+        RF = p.roofFp || p.roof,
+        av2 = L => {
+          const c = new THREE.Color(0, 0, 0);
+          L.forEach(h => c.add(cc(h)));
+          return c.multiplyScalar(1 / L.length);
+        },
+        fa = av2(p.face),
+        ra = av2(RF);
+      for (let k = 0; k < NX * NZ; k++) if (ct[k] === 'b') {
+        cl.push(k);
+        pT[k] = top[k] + (G.h[k] || 12) * wpm * 2;
+      }
+      const bg = B(1, 1, 1),
+        nA = bg.attributes.normal.array,
+        vc = new Float32Array(nA.length);
+      for (let q = 0; q < nA.length; q += 3) {
+        const up = nA[q + 1] > 0.5;
+        vc[q] = up ? 1 : fa.r / ra.r;
+        vc[q + 1] = up ? 1 : fa.g / ra.g;
+        vc[q + 2] = up ? 1 : fa.b / ra.b;
+      }
+      bg.setAttribute('color', new THREE.BufferAttribute(vc, 3));
+      pvB = inst(bg, new THREE.MeshLambertMaterial({
+        vertexColors: true
+      }), cl, (o, k, col) => {
+        const i = k % NX,
+          j = k / NX | 0,
+          q = k * 0.6180339 % 1,
+          bh = Math.max(0.02, (G.h[k] || 12) * wpm * 2);
+        o.position.set(ox + (i + 0.5) * cs, top[k] + bh / 2 - 0.01, oz + (j + 0.5) * cs);
+        o.scale.set(cs * (0.7 + 0.18 * q), bh + 0.02, cs * (0.88 - 0.18 * q));
+        col.copy(cc(RF[q * RF.length | 0])).lerp(GREY, 0.22).multiplyScalar(0.72 + 0.26 * (k * 0.7548777 % 1));
+      });
+      pvB.castShadow = pvB.receiveShadow = true;
+      pvB.frustumCulled = false;
+      pv.add(terrM);
+      pv.add(watM);
+      pv.add(pvB);
+      pvC = {
+        preview: true,
+        group: pv,
+        top: pT,
+        NX,
+        NZ,
+        cs,
+        ox,
+        oz,
+        wpmU: wpm,
+        winU: 5 * wpm,
+        toWorld: M.toWorld,
+        toLatLon: M.toLatLon,
+        labels: lms.map(l => ({
+          it: l.it,
+          en: l.en || l.it,
+          x: l.x,
+          z: l.z
+        })),
+        mks: [],
+        brg: [],
+        farL: [],
+        pick: [terrM, watM, pvB],
+        half: Math.hypot(NX * cs, NZ * cs) / 2,
+        sizeK: SK,
+        water: watM,
+        nWater: 0,
+        wave: null
+      };
+      mark('anteprima');
+      yield pvC;
+    }
     const fpM = FP ? yield* fpMesh() : null;
     mark('edifici');
     yield 3;
+    if (pv) {
+      // gli edifici veri prendono il posto dei blocchi
+      fpT = tile(fpM, TSZ, kwF(fpM.geometry.attributes.aW.array));
+      yield 3;
+      pv.add(fpT);
+      pv.remove(pvB);
+      pvB.geometry.dispose();
+      pvB.material.dispose();
+      if (pvB.dispose) pvB.dispose();
+      pvC.pick = [terrM, watM, ...fpT.children];
+      pvC.top = top;
+      pvC.farL = fpT.children.slice();
+      pvC.dirty = true;
+      yield 3;
+    }
     // Strade con il tracciato reale: nastri continui appoggiati al terreno.
     const routes = [],
       rLamps = [];
     const peop = [],
       railRoutes = [];
-    const roadMesh = () => {
+    const roadMesh = function* () {
       const D = G.rd,
         sxm = NX * cs / G.fpW,
         szm = NZ * cs / G.fpH,
@@ -4562,6 +4776,7 @@ window.SOTO_EURO = {
           np += pts.length * 2;
         }
       }
+      if (pv) yield 3;
       // Incroci: dove due strade si toccano. Ogni strada sa quanto manca al prossimo incrocio, cosi il materiale ferma le linee e disegna strisce e linea d'arresto al posto giusto.
       {
         const H = step * 1.1,
@@ -4674,6 +4889,7 @@ window.SOTO_EURO = {
           });
         });
       }
+      if (pv) yield 3;
       np = Math.ceil(np) + 16;
       const P = new Float32Array(np * 6),
         Cc = new Uint8Array(np * 6),
@@ -4811,7 +5027,12 @@ window.SOTO_EURO = {
           dbox.push([q[0], y + cs * 0.29, q[1], cs * 0.4, cs * 0.07, cs * 0.4, '#b3a798']);
         });
       });
-      lines.forEach(([cl, pts, br, EJ]) => {
+      let tR = performance.now();
+      for (const [cl, pts, br, EJ] of lines) {
+        if (pv && performance.now() - tR > 24) {
+          yield 0;
+          tR = performance.now();
+        }
         const hw = WID[cl] * wpm / 2,
           lift = 0.012 + cl * 0.003,
           R3 = [],
@@ -4888,7 +5109,7 @@ window.SOTO_EURO = {
               return [q[0], Y[a] + (vl ? vl[a] : 0), q[1], (Bp[0] - A[0]) / L, (Bp[1] - A[1]) / L];
             })
           });
-          return;
+          continue;
         }
         for (let a = 0; a < N; a++) {
           const A = pts[Math.max(0, a - 1)],
@@ -4921,7 +5142,7 @@ window.SOTO_EURO = {
           P: R3,
           hw
         });
-      });
+      }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(P.subarray(0, nv * 3), 3));
       geo.setAttribute('color', new THREE.BufferAttribute(Cc.subarray(0, nv * 3), 3, true));
@@ -4996,125 +5217,16 @@ window.SOTO_EURO = {
       m.receiveShadow = true;
       return m;
     };
-    const rdM = RD ? roadMesh() : null;
+    const rdM = RD ? yield* roadMesh() : null;
     mark('strade');
     yield 4;
-    const watTop = new THREE.PlaneGeometry(1, 1);
-    watTop.rotateX(-Math.PI / 2);
-    watTop.translate(0, 0.5, 0);
-    if (FP) {
-      const P = [],
-        q4 = (xa, za, xb, zb, y) => P.push(xa, y, za, xa, BOT, za, xb, BOT, zb, xa, y, za, xb, BOT, zb, xb, y, zb);
-      for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
-        if (i && j && i < NX - 1 && j < NZ - 1) continue;
-        const k = j * NX + i,
-          c = G.t[k];
-        if (c !== 'w' && c !== 'x') continue;
-        const y = gy(k) - WD,
-          x0 = ox + i * cs,
-          x1 = x0 + cs,
-          z0 = oz + j * cs,
-          z1 = z0 + cs;
-        if (i === 0) q4(x0, z0, x0, z1, y);
-        if (i === NX - 1) q4(x1, z1, x1, z0, y);
-        if (j === 0) q4(x1, z0, x0, z0, y);
-        if (j === NZ - 1) q4(x0, z1, x1, z1, y);
-      }
-      if (P.length) {
-        const ge = new THREE.BufferGeometry();
-        ge.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-        ge.computeVertexNormals();
-        g.add(new THREE.Mesh(ge, new THREE.MeshLambertMaterial({
-          color: '#2f66a3',
-          side: THREE.DoubleSide
-        })));
-      }
+    if (pv && rdM) {
+      rdT = tile(rdM, TSZ, krF(rdM.geometry.attributes.aR.array));
+      pv.add(rdT);
+      pvC.farL = pvC.farL.concat(rdT.children);
+      pvC.dirty = true;
+      yield 4;
     }
-    const watMt = mat('#ffffff', 0, {
-      transparent: true,
-      opacity: 0.92
-    });
-    if (FP) {
-      // fondale: profondita addolcita e distanza dalla riva, una casella per cella
-      const N = NX * NZ,
-        isW = k => G.t[k] === 'w' || G.t[k] === 'x';
-      let D = new Float32Array(N).fill(-1);
-      wat.forEach(q => {
-        const i = Math.round((q[0] - ox) / cs - 0.5),
-          j = Math.round((q[1] - oz) / cs - 0.5);
-        D[j * NX + i] = q[3];
-      });
-      for (let ps = 0; ps < 4; ps++) {
-        const E = new Float32Array(N);
-        for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
-          let a = 0,
-            n = 0;
-          for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
-            const ii = i + c,
-              jj = j + b;
-            if (ii < 0 || jj < 0 || ii >= NX || jj >= NZ) continue;
-            const v = D[jj * NX + ii];
-            if (v >= 0) {
-              a += v;
-              n++;
-            }
-          }
-          E[j * NX + i] = n ? a / n : -1;
-        }
-        D = E;
-      }
-      const TX = new Uint8Array(N * 4),
-        q = new THREE.Color();
-      for (let k = 0; k < N; k++) {
-        const d = Math.max(0, Math.min(6, D[k])),
-          a = Math.min(5, Math.floor(d));
-        q.copy(WDEP[a]).lerp(WDEP[a + 1], d - a);
-        TX[k * 4] = q.r * 255;
-        TX[k * 4 + 1] = q.g * 255;
-        TX[k * 4 + 2] = q.b * 255;
-        TX[k * 4 + 3] = isW(k) ? 0 : 255;
-      }
-      const tW = gridTex(TX),
-        river = id === 'lione',
-        lake = id === 'mantova';
-      watMt.userData.u = {
-        tW: {
-          value: tW
-        },
-        uG: {
-          value: new THREE.Vector4(ox, oz, 1 / (NX * cs), 1 / (NZ * cs))
-        },
-        uTint: {
-          value: new THREE.Color(river ? '#8fa386' : lake ? '#92b0aa' : '#90b0c2')
-        },
-        uFoam: {
-          value: river || lake ? 0.22 : 0.75
-        }
-      };
-      watTop.addEventListener('dispose', () => tW.dispose());
-      // le celle vicine condividono la quota agli angoli: niente fessure tra un quadrato e l'altro
-      const CW = NX + 1,
-        H = new Float32Array(CW * (NZ + 1)),
-        HN = new Uint8Array(H.length),
-        AH = new Float32Array(Math.max(1, wat.length) * 4),
-        ij = wat.map(w => [Math.round((w[0] - ox) / cs - 0.5), Math.round((w[1] - oz) / cs - 0.5)]);
-      ij.forEach(([i, j], n) => [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([a, b]) => {
-        const c = (j + b) * CW + i + a;
-        H[c] += wat[n][2];
-        HN[c]++;
-      }));
-      ij.forEach(([i, j], n) => [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([a, b], m) => {
-        const c = (j + b) * CW + i + a;
-        AH[n * 4 + m] = H[c] / HN[c] - wat[n][2];
-      }));
-      watTop.setAttribute('aH', new THREE.InstancedBufferAttribute(AH, 4));
-    }
-    const watM = inst(FP ? watTop : B(1, 1, 1), shade(watMt, FP ? 'sea' : 'water'), wat, (o, [x, z, wy, dp], col) => {
-      o.position.set(x, (wy + BOT) / 2, z);
-      o.scale.set(cs, wy - BOT, cs);
-      col.copy(WDEP[dp]);
-    });
-    watM.castShadow = false;
     const brM = inst(B(1, 1, 1), white(), bridges, (o, [x, z, y], col) => {
       o.position.set(x, y, z);
       o.scale.set(cs, 0.12 * wk, cs);
@@ -5253,23 +5365,28 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
       o.scale.set(q, q * 1.25, q);
       col.set(['#2f5a34', '#3a6b3c', '#2a4f3a'][r() * 3 | 0]);
     });
-    const TSZ = Math.max(NX, NZ) * cs / 9,
-      pickT = [];
+    if (pv) yield 4;
     if (FP) {
-      const aW = fpM.geometry.attributes.aW.array,
-        aR = rdM && rdM.geometry.attributes.aR.array,
-        kW = coarse ? v => aW[v * 4 + 3] > 0 || aW[v * 4 + 3] < -7.5 / 64 : null,
-        kR = coarse ? v => aR[v * 4 + 2] > 1.5 && aR[v * 4 + 2] < 3.5 : null;
-      [terrM, fpM].forEach(m => {
-        const q = tile(m, TSZ, m === fpM ? kW : null);
-        pickT.push(...q.children);
-        g.add(q);
-      });
-      g.add(watM);
+      const tT = tile(terrM, TSZ, null),
+        fT = fpT || tile(fpM, TSZ, kwF(fpM.geometry.attributes.aW.array));
+      pickT.push(...tT.children, ...fT.children);
+      if (pv) {
+        yield 4;
+        pv.remove(terrM);
+        pv.add(tT);
+        pvC.pick = [...pickT, watM];
+        pvC.dirty = true;
+        yield 4;
+      } else {
+        g.add(tT);
+        g.add(fT);
+        g.add(watM);
+      }
       g.add(brM);
       g.add(tile(treeM, TSZ * 1.5));
       g.add(tile(coneM, TSZ * 1.5));
-      if (rdM) g.add(tile(rdM, TSZ, kR));
+      if (rdM && !pv) g.add(tile(rdM, TSZ, krF(rdM.geometry.attributes.aR.array)));
+      if (pv) yield 4;
     } else {
       [terrM, watM, brM, bldM, roofM, gabM, treeM, coneM].forEach(m => g.add(m));
       if (rdM) g.add(rdM);
@@ -5534,8 +5651,10 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
         hz.renderOrder = -2;
         hz.frustumCulled = false;
         g.add(hz);
+        g.userData.hz = hz;
       }
     }
+    if (pv) yield 4;
     const det = new THREE.Group();
     g.add(det);
     if (!FP) det.add(xtrM);
@@ -6412,7 +6531,8 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
       return j * NX + i;
     };
     const lmTree = [];
-    models.forEach(l => {
+    if (pv) yield 6;
+    for (const l of models) {
       const y = gy(cellOf(l.x, l.z)),
         lg = new THREE.Group();
       const ht = LM[l.model](lg, 0, 0, 0) * LMS * l.sc * l.vs;
@@ -6444,7 +6564,8 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
           z = oz + (j + 0.5) * cs;
         if (hyp(l.x - x, l.z - z) < clearR * 0.8 * l.sc) top[j * NX + i] = Math.max(top[j * NX + i], y + ht);
       }
-    });
+      if (pv) yield 6;
+    }
     if (lmTree.length) g.add(inst(treeGeo('leaf'), treeMat(), lmTree, (o, [lg, q, rad], col) => {
       lg.updateMatrix();
       q.applyMatrix4(lg.matrix);
@@ -6496,12 +6617,14 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
       o.scale.setScalar(sz);
       col.set('#ffffff');
     })));
+    if (pv) pv.add(g);
     const farL = [];
-    if (coarse) g.traverse(o => {
+    if (coarse) (pv || g).traverse(o => {
       if (o.userData.far !== undefined && o.isMesh) farL.push(o);
     });
     return {
       farL,
+      hz: g.userData.hz,
       beamM,
       glowMat,
       brg: barges.map(([i, j]) => [ox + (i + 0.5) * cs, oz + (j + 0.5) * cs]),
@@ -6509,7 +6632,7 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
       mks,
       tms,
       spins,
-      group: g,
+      group: pv || g,
       top,
       NX,
       NZ,
@@ -6749,8 +6872,15 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
         this.lastF = performance.now();
         // telefoni: quando nessuno tocca la mappa bastano 30 fotogrammi al secondo (meno calore e batteria)
         if (this.lite && this.view === 'city' && !this.fly && !this.grow && this.lastF - (this.lastI || 0) > 2000 && (this.skp = !this.skp)) return;
+        // mentre la citta si completa, il telefono lavora soprattutto alla costruzione: pochi fotogrammi da ferma, circa 20 al secondo se la si tocca
+        if (this.city && this.city.preview && this.view === 'city') {
+          const on = this.fly || this.grow || this.lastF - (this.lastI || 0) < 900;
+          if (this.lastF - (this.lastD || 0) < Math.max(on ? 48 : 400, (this.frC || 0) * 3)) return;
+          this.lastD = this.lastF;
+        }
         try {
           this.frame();
+          this.frC = performance.now() - this.lastF;
         } catch (e) {
           if (!this.errLogged) {
             this.errLogged = 1;
@@ -6872,6 +7002,10 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
           work += performance.now() - t0;
           await new Promise(f => setTimeout(f, 0));
           if (this.cityId !== id) return null;
+          if (q.value && q.value.preview) {
+            this.mount(q.value);
+            st('detail');
+          }
           t0 = performance.now();
         }
         work += performance.now() - t0;
@@ -6888,7 +7022,7 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
         return buildCity(id);
       }).then(c => {
         if (this.cityId !== id || !c) return;
-        this.mount(c);
+        if (this.city && this.city.group === c.group) this.enrich(c);else this.mount(c);
         st(this.fallback ? 'fallback' : 'ready');
         this.fallback = false;
       });
@@ -6923,6 +7057,16 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
       this.controls.target.set(0, 0, 0);
       this.camera.position.copy(DIR0().multiplyScalar(this.baseDist() * 1.5)).add(new THREE.Vector3(0, 10, 0));
       this.resetView(1700);
+    }
+    // telefoni: la citta completa prende il posto dell'anteprima senza toccare inquadratura e animazioni in corso
+    enrich(c) {
+      this.city = c;
+      this.farC = null;
+      this.shDirty = 2;
+      if (c.hz) this.hzIn = {
+        m: c.hz.material,
+        t0: performance.now()
+      };
     }
     topAt(x, z) {
       if (!this.city) return 0;
@@ -7134,6 +7278,16 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
             W.setColorAt(n, Math.random() < 0.25 ? WHI : WCOL);
           }
           W.instanceColor.needsUpdate = true;
+        }
+        if (this.hzIn) {
+          const k = Math.min(1, (t - this.hzIn.t0) / 900);
+          this.hzIn.m.opacity = k;
+          if (k >= 1) this.hzIn = null;
+        }
+        if (c.dirty) {
+          c.dirty = false;
+          this.farC = null;
+          this.shDirty = 2;
         }
         this.fN = (this.fN || 0) + 1; // Le ombre si ricalcolano solo se il sole si e spostato o la citta sta crescendo: prima si rifacevano ogni 5 fotogrammi anche da ferme.
         const sP = this.sun.position,
@@ -7825,6 +7979,7 @@ const LOAD = {
     osm: 'Scarico strade ed edifici da OpenStreetMap…',
     build: 'Disegno la pianta della città…',
     terrain: 'Aggiungo colline e altimetria…',
+    detail: 'Aggiungo i dettagli…',
     sub: 'Solo al primo accesso, poi la città resta salvata.',
     fb: 'Dati reali non raggiungibili: versione stilizzata.'
   },
@@ -7832,6 +7987,7 @@ const LOAD = {
     osm: 'Downloading streets and buildings from OpenStreetMap…',
     build: 'Drawing the city plan…',
     terrain: 'Adding hills and elevation…',
+    detail: 'Adding details…',
     sub: 'First visit only, then the city is cached.',
     fb: 'Real data unavailable: stylized version.'
   }
@@ -9274,7 +9430,10 @@ class SotoWasHere extends React.Component {
       style: st('font-family:Silkscreen,monospace;font-size:13px;color:#f1eff5;line-height:1.5')
     }, LD[s.cityStatus]), /*#__PURE__*/React.createElement("div", {
       style: st('font-size:13px;color:#9a96a6')
-    }, LD.sub)), s.cityStatus === 'fallback' && /*#__PURE__*/React.createElement("div", {
+    }, LD.sub)), isCity && s.cityStatus === 'detail' && /*#__PURE__*/React.createElement("div", {
+      role: "status",
+      style: st('position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) translateY(-22vh);background:rgba(11,10,15,0.82);border:1px solid #2e2347;border-radius:999px;padding:7px 14px;font-family:Silkscreen,monospace;font-size:11px;color:#c4a3ff;pointer-events:none;white-space:nowrap')
+    }, LD.detail), s.cityStatus === 'fallback' && /*#__PURE__*/React.createElement("div", {
       style: st('position:absolute;left:50%;top:76px;transform:translateX(-50%);background:#0b0a0f;border:1px solid #ef6b4a;border-radius:10px;padding:8px 12px;font-size:13px;color:#f1eff5;pointer-events:none')
     }, LD.fb), /*#__PURE__*/React.createElement("div", {
       style: st(`position:absolute;left:50%;bottom:${isEditor && !d && C ? '86px' : '24px'};transform:translateX(-50%);display:${narrow ? 'none' : 'block'};font-family:Silkscreen,monospace;font-size:11px;color:#9a96a6;background:rgba(11,10,15,0.8);border:1px solid #2e2347;border-radius:8px;padding:6px 10px;pointer-events:none;text-align:center;text-wrap:balance;line-height:1.5;max-width:calc(100% - 140px)`)
