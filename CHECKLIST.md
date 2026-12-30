@@ -376,3 +376,13 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 - [x] Prove in locale: cambio città a metà costruzione, tocco e zoom durante l'anteprima, link a un punto, caccia, Cerca qui, inglese, artifact
 - [x] Provata da Alessio su telefono: ancora lenta, livello accettabile
 - [ ] Zoom su telefono: ancora da misurare e alleggerire
+
+## PC: strade, edifici e luce (30 dicembre) — online dal 30 dicembre
+- [x] Solo PC. Telefono invariato: immagini identiche al pixel nelle 4 città
+- [x] Strade: una mappa unica dell'asfalto; incroci fusi, angoli arrotondati, strisce solo ai bordi dell'incrocio, viali doppi uniti, spartitraffico; ponti che seguono la strada al posto di quelli a scalini; tolti i parapetti a zigzag lungo i fiumi
+- [x] Edifici: tetti a due falde e a padiglione con gronda e colmo, coppi, camini; balconi con ringhiera, marcapiani e tende sulle facciate che danno sulla strada; colori più naturali; cortili in pietra
+- [x] Resa: ombre nitide da vicino, penombra tra gli edifici, bagliore delle luci, bordi levigati, luce meno viola
+- [x] Tre livelli automatici (`?hq=0|1|2` per provarli): se il PC non sta al passo si scende da soli
+- [x] Misure sul PC di Alessio (Intel Iris Xe, 1920x1080): livello intermedio 16-47 ms a fotogramma, pieno 25-59 ms; apertura circa 1-2,3 s
+- [x] Prove in locale: caccia, Cerca qui, inglese, cambio città, tocco, artifact
+- [x] Ok di Alessio; il PC della presentazione avrà caratteristiche simili al suo
