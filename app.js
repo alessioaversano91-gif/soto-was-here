@@ -10852,7 +10852,7 @@ class SotoWasHere extends React.Component {
       className: "soto-scan",
       style: st(`left:${s.scan.x}px;top:${s.scan.y}px;width:${Math.max(24, s.scan.w)}px;height:${Math.max(16, s.scan.h)}px`)
     }), /*#__PURE__*/React.createElement("div", {
-      style: st(`position:absolute;left:50%;bottom:${narrow ? 64 : 58}px;transform:translateX(-50%);z-index:4;display:flex;flex-direction:column;align-items:center;gap:8px`)
+      style: st(`position:absolute;left:50%;bottom:${narrow ? 64 : 24}px;transform:translateX(-50%);z-index:4;display:flex;flex-direction:column;align-items:center;gap:8px${narrow ? '' : ';width:max-content;max-width:calc(100% - 140px);pointer-events:none'}`)
     }, s.scanMsg && /*#__PURE__*/React.createElement("div", {
       role: "status",
       key: s.scanMsg.k,
@@ -10862,8 +10862,10 @@ class SotoWasHere extends React.Component {
       onClick: () => this.scan(),
       "aria-label": S.scanHelp,
       title: S.scanHelp,
-      style: st('height:42px;padding:0 18px;border-radius:21px;border:2px solid #f6c445;background:#110e19;color:#f6c445;font-family:Silkscreen,monospace;font-size:13px;letter-spacing:.04em;cursor:pointer;box-shadow:3px 3px 0 #000')
-    }, "\u25CE ", S.scanBtn))), s.toast && !isEditor && (() => {
+      style: st('height:42px;padding:0 18px;border-radius:21px;border:2px solid #f6c445;background:#110e19;color:#f6c445;font-family:Silkscreen,monospace;font-size:13px;letter-spacing:.04em;cursor:pointer;pointer-events:auto;box-shadow:3px 3px 0 #000')
+    }, "\u25CE ", S.scanBtn), !narrow && /*#__PURE__*/React.createElement("div", {
+      style: st('font-family:Silkscreen,monospace;font-size:11px;color:#9a96a6;background:rgba(11,10,15,0.8);border:1px solid #2e2347;border-radius:8px;padding:6px 10px;pointer-events:none;text-align:center;text-wrap:balance;line-height:1.5')
+    }, touch ? S.zoomHintTouch : S.zoomHint))), s.toast && !isEditor && (() => {
       const got = s.toast.ids.map(id => s.points.find(q => q.id === id)).filter(Boolean),
         tot = pubIn(s.city).length,
         all = tot > 0 && nFound >= tot,
@@ -11057,7 +11059,7 @@ class SotoWasHere extends React.Component {
     }, LD.detail), s.cityStatus === 'fallback' && /*#__PURE__*/React.createElement("div", {
       style: st('position:absolute;left:50%;top:76px;transform:translateX(-50%);background:#0b0a0f;border:1px solid #ef6b4a;border-radius:10px;padding:8px 12px;font-size:13px;color:#f1eff5;pointer-events:none')
     }, LD.fb), /*#__PURE__*/React.createElement("div", {
-      style: st(`position:absolute;left:50%;bottom:${isEditor && !d && C ? '86px' : '24px'};transform:translateX(-50%);display:${narrow ? 'none' : 'block'};font-family:Silkscreen,monospace;font-size:11px;color:#9a96a6;background:rgba(11,10,15,0.8);border:1px solid #2e2347;border-radius:8px;padding:6px 10px;pointer-events:none;text-align:center;text-wrap:balance;line-height:1.5;max-width:calc(100% - 140px)`)
+      style: st(`position:absolute;left:50%;bottom:${isEditor && !d && C ? '86px' : '24px'};transform:translateX(-50%);display:${narrow || C && !isEditor && s.loaded && pubIn(s.city).length > 0 ? 'none' : 'block'};font-family:Silkscreen,monospace;font-size:11px;color:#9a96a6;background:rgba(11,10,15,0.8);border:1px solid #2e2347;border-radius:8px;padding:6px 10px;pointer-events:none;text-align:center;text-wrap:balance;line-height:1.5;max-width:calc(100% - 140px)`)
     }, touch ? S.zoomHintTouch : S.zoomHint), /*#__PURE__*/React.createElement("div", {
       style: st('position:absolute;left:clamp(12px,2vw,24px);bottom:8px;font-size:11px;color:#6f6a7c')
     }, "\xA9 ", /*#__PURE__*/React.createElement("a", {

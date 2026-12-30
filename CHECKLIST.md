@@ -397,3 +397,7 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 - [x] Colori più accesi; riflessi bianchi sull'acqua ridotti
 - [x] Prove in locale: caccia, Cerca qui, inglese, cambio città, artifact; notte e giorno
 - [x] Ok di Alessio
+
+## Correzioni (30 dicembre) — online
+- [x] «Cerca qui» non copre più il suggerimento in basso: stanno nella stessa colonna e il pulsante sale se il testo va a capo
+- Presentazione: nessuna data. Quando Alessio la comunica si entra in modalità «pre-publish»: solo controlli e correzioni
