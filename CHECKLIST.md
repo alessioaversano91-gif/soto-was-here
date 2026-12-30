@@ -386,3 +386,14 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 - [x] Misure sul PC di Alessio (Intel Iris Xe, 1920x1080): livello intermedio 16-47 ms a fotogramma, pieno 25-59 ms; apertura circa 1-2,3 s
 - [x] Prove in locale: caccia, Cerca qui, inglese, cambio città, tocco, artifact
 - [x] Ok di Alessio; il PC della presentazione avrà caratteristiche simili al suo
+
+## PC: ponti, sponde e infrastrutture (30 dicembre) — in prova sul ramo pc-infrastrutture
+- [x] Solo PC. Telefono invariato: immagini identiche al pixel nelle 4 città
+- [x] Ponti e viadotti: una quota unica da sponda a sponda; arcate in pietra sui fiumi, viadotti con pile sulla terra (Sopraelevata di Genova), parapetti e lampioni; passerelle con ringhiera
+- [x] Strade che nei dati si fermavano a pochi metri dalla vicina: agganciate; mozziconi senza sbocco tolti; sentieri a galla sull'acqua tolti
+- [x] Strade lungo i fiumi in piano, con muro di sostegno dove sporgono; quote del terreno in città ripulite dalle gobbe
+- [x] Rive ammorbidite, muri di banchina in pietra con copertina e ringhiera
+- [x] Gallerie: imbocco con muretti e architrave al posto dei blocchi e dei tratteggi
+- [x] Colori più accesi; riflessi bianchi sull'acqua ridotti
+- [x] Prove in locale: caccia, Cerca qui, inglese, cambio città, artifact; notte e giorno
+- [ ] Ok di Alessio
