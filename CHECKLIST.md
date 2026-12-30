@@ -407,5 +407,10 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 - [x] Case con le sagome vere e colori pastello, barche in secca, ombrelloni, bagnanti, verde a est
 - [x] Resto di Genova e versione telefono invariati
 - [x] Ok di Alessio, online
-- [ ] In coda: Vieux Port di Marsiglia
-- [ ] In coda: Les Goudes, Marsiglia
+
+## Luoghi su misura, secondo gruppo (30 dicembre): in prova, solo PC
+- [x] Vieux Port: Fort Saint-Jean con le due torri, Fort Saint-Nicolas, moli di massi, pontili come nelle viste aeree, velieri d'epoca, battelli, Ombriere
+- [x] Les Goudes: porticciolo, due moli di massi, pontili, barche in secco, colline di calcare; circa 190 casette aggiunte dove la mappa era vuota (posizioni verosimili, non rilevate)
+- [x] Pietra e lastricato anche a Boccadasse; resto delle citta e telefono invariati
+- [ ] Piazza De Ferrari
+- [ ] Ok di Alessio, poi online
