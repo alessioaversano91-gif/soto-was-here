@@ -7523,10 +7523,16 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
         uC: this.uC,
         uP: this.uP,
         uN: V(0),
-        uAo: V(1)
-      }, Z + `uniform sampler2D tC; uniform sampler2D tA; uniform sampler2D tB; uniform vec2 uP; uniform float uN; uniform float uAo;
+        uAo: V(1),
+        uFx: V(0)
+      }, Z + `uniform sampler2D tC; uniform sampler2D tA; uniform sampler2D tB; uniform vec2 uP; uniform float uN; uniform float uAo; uniform float uFx;
+        float lm(vec4 q) { return dot(q.rgb, vec3(0.3, 0.59, 0.11)) + q.a * 0.3; }
+        // bordi levigati a basso costo: si mescola lungo il contorno solo dove c'e uno scalino
+        vec4 smooth4() { vec4 m = texture2D(tC, vU); float a = lm(texture2D(tC, vU - uP)), b = lm(texture2D(tC, vU + vec2(uP.x, -uP.y))), c = lm(texture2D(tC, vU + vec2(-uP.x, uP.y))), d = lm(texture2D(tC, vU + uP)), l = lm(m), lo = min(l, min(min(a, b), min(c, d))), hi = max(l, max(max(a, b), max(c, d))); if (hi - lo < max(0.04, hi * 0.11)) return m;
+          vec2 g = vec2(-((a + b) - (c + d)), (a + c) - (b + d)); float r = max((a + b + c + d) * 0.03, 0.008); g = clamp(g / (min(abs(g.x), abs(g.y)) + r), -8.0, 8.0) * uP;
+          vec4 A = 0.5 * (texture2D(tC, vU - g / 6.0) + texture2D(tC, vU + g / 6.0)), B = A * 0.5 + 0.25 * (texture2D(tC, vU - g * 0.5) + texture2D(tC, vU + g * 0.5)); float k = lm(B); return k < lo || k > hi ? A : B; }
         void main() {
-          vec4 s = texture2D(tC, vU); vec3 c = s.a > 0.001 ? s.rgb / s.a : vec3(0.0); float z = zAt(vU), a = 0.0, w = 0.0;
+          vec4 s = uFx > 0.5 ? smooth4() : texture2D(tC, vU); vec3 c = s.a > 0.001 ? s.rgb / s.a : vec3(0.0); float z = zAt(vU), a = 0.0, w = 0.0;
           for (int i = -2; i < 2; i++) for (int j = -2; j < 2; j++) { vec2 u = vU + (vec2(float(i), float(j)) + 0.5) * uP * 2.0; float k = 1.0 / (1.0 + 60.0 * abs(zAt(u) - z) / z * 8.0); a += texture2D(tA, u).r * k; w += k; }
           a = mix(1.0, a / w, uAo); float lum = dot(c, vec3(0.3, 0.59, 0.11)), sp = max(c.r, max(c.g, c.b));
           a = mix(a, 1.0, smoothstep(0.86, 1.1, sp) * 0.7); c *= mix(vec3(0.3, 0.26, 0.38), vec3(1.0), a);
@@ -7562,7 +7568,7 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
           depthBuffer: false
         }, o));
       this.rt = soft ? new THREE.WebGLMultisampleRenderTarget(w, h, o) : new THREE.WebGLRenderTarget(w, h, o);
-      if (soft) this.rt.samples = lv > 1 ? 4 : 2;
+      if (soft) this.rt.samples = 4;
       this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
       this.ra = T(w / 2, h / 2);
       this.r1 = T(w / 4, h / 4);
@@ -7576,7 +7582,9 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
     render(scene, cam, lv, soft, night, rad) {
       const R = this.R,
         z = R.getDrawingBufferSize(this.sz);
-      this.size(z.x, z.y, lv, soft);
+      const ms = soft && lv > 1;
+      this.size(z.x, z.y, lv, ms);
+      this.fn.uniforms.uFx.value = soft && !ms ? 1 : 0;
       R.setRenderTarget(this.rt);
       R.clear();
       R.render(scene, cam);
@@ -7800,7 +7808,7 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
         h = this.cityEl.clientHeight;
       if (!w || !h) return;
       const px = Math.max(1, this.opts.pixel | 0);
-      this.renderer.setPixelRatio(px === 1 ? Math.min(this.hq === 1 ? 1 : 1.5, devicePixelRatio) : 1 / px);
+      this.renderer.setPixelRatio(px === 1 ? Math.min(this.lite || this.hq ? 1.5 : 1.2, devicePixelRatio) : 1 / px);
       this.renderer.domElement.style.imageRendering = px === 1 ? 'auto' : 'pixelated';
       this.renderer.setSize(w, h);
       this.camera.aspect = w / h;
@@ -8276,7 +8284,7 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
       const m = this.wS / this.wN;
       this.wN = 0;
       this.wS = 0;
-      if (m > 45 && this.hq > 0) {
+      if (m > (this.hq > 1 ? 38 : 60) && this.hq > 0) {
         this.hq--;
         this.resize();
       }

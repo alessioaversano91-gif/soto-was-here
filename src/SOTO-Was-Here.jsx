@@ -2696,9 +2696,14 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
         }`);
       this.br = M({ tC: V(null), uP: this.uP }, 'uniform sampler2D tC; uniform vec2 uP; void main() { vec3 c = vec3(0.0); for (int i = -1; i < 2; i += 2) for (int j = -1; j < 2; j += 2) { vec3 q = texture2D(tC, vU + vec2(float(i), float(j)) * uP).rgb; float m = max(q.r, max(q.g, q.b)); c += q * smoothstep(0.82, 1.0, m); } gl_FragColor = vec4(c * 0.25, 1.0); }');
       this.bl = M({ tC: V(null), uD: V(new THREE.Vector2()) }, 'uniform sampler2D tC; uniform vec2 uD; void main() { vec3 c = texture2D(tC, vU).rgb * 0.2; float w = 0.2; for (int i = 1; i < 6; i++) { float k = exp(-float(i * i) * 0.09) * 0.2; c += (texture2D(tC, vU + uD * float(i)).rgb + texture2D(tC, vU - uD * float(i)).rgb) * k; w += 2.0 * k; } gl_FragColor = vec4(c / w, 1.0); }');
-      this.fn = M({ tC: V(null), tD: V(null), tA: V(null), tB: V(null), uC: this.uC, uP: this.uP, uN: V(0), uAo: V(1) }, Z + `uniform sampler2D tC; uniform sampler2D tA; uniform sampler2D tB; uniform vec2 uP; uniform float uN; uniform float uAo;
+      this.fn = M({ tC: V(null), tD: V(null), tA: V(null), tB: V(null), uC: this.uC, uP: this.uP, uN: V(0), uAo: V(1), uFx: V(0) }, Z + `uniform sampler2D tC; uniform sampler2D tA; uniform sampler2D tB; uniform vec2 uP; uniform float uN; uniform float uAo; uniform float uFx;
+        float lm(vec4 q) { return dot(q.rgb, vec3(0.3, 0.59, 0.11)) + q.a * 0.3; }
+        // bordi levigati a basso costo: si mescola lungo il contorno solo dove c'e uno scalino
+        vec4 smooth4() { vec4 m = texture2D(tC, vU); float a = lm(texture2D(tC, vU - uP)), b = lm(texture2D(tC, vU + vec2(uP.x, -uP.y))), c = lm(texture2D(tC, vU + vec2(-uP.x, uP.y))), d = lm(texture2D(tC, vU + uP)), l = lm(m), lo = min(l, min(min(a, b), min(c, d))), hi = max(l, max(max(a, b), max(c, d))); if (hi - lo < max(0.04, hi * 0.11)) return m;
+          vec2 g = vec2(-((a + b) - (c + d)), (a + c) - (b + d)); float r = max((a + b + c + d) * 0.03, 0.008); g = clamp(g / (min(abs(g.x), abs(g.y)) + r), -8.0, 8.0) * uP;
+          vec4 A = 0.5 * (texture2D(tC, vU - g / 6.0) + texture2D(tC, vU + g / 6.0)), B = A * 0.5 + 0.25 * (texture2D(tC, vU - g * 0.5) + texture2D(tC, vU + g * 0.5)); float k = lm(B); return k < lo || k > hi ? A : B; }
         void main() {
-          vec4 s = texture2D(tC, vU); vec3 c = s.a > 0.001 ? s.rgb / s.a : vec3(0.0); float z = zAt(vU), a = 0.0, w = 0.0;
+          vec4 s = uFx > 0.5 ? smooth4() : texture2D(tC, vU); vec3 c = s.a > 0.001 ? s.rgb / s.a : vec3(0.0); float z = zAt(vU), a = 0.0, w = 0.0;
           for (int i = -2; i < 2; i++) for (int j = -2; j < 2; j++) { vec2 u = vU + (vec2(float(i), float(j)) + 0.5) * uP * 2.0; float k = 1.0 / (1.0 + 60.0 * abs(zAt(u) - z) / z * 8.0); a += texture2D(tA, u).r * k; w += k; }
           a = mix(1.0, a / w, uAo); float lum = dot(c, vec3(0.3, 0.59, 0.11)), sp = max(c.r, max(c.g, c.b));
           a = mix(a, 1.0, smoothstep(0.86, 1.1, sp) * 0.7); c *= mix(vec3(0.3, 0.26, 0.38), vec3(1.0), a);
@@ -2712,12 +2717,12 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
     size(w, h, lv, soft) {
       if (w === this.w && h === this.h && lv === this.lv && soft === this.soft) return; this.free(); this.w = w; this.h = h; this.lv = lv; this.soft = soft;
       const o = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, stencilBuffer: false }, T = (a, b) => new THREE.WebGLRenderTarget(Math.max(1, a | 0), Math.max(1, b | 0), Object.assign({ depthBuffer: false }, o));
-      this.rt = soft ? new THREE.WebGLMultisampleRenderTarget(w, h, o) : new THREE.WebGLRenderTarget(w, h, o); if (soft) this.rt.samples = lv > 1 ? 4 : 2; this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
+      this.rt = soft ? new THREE.WebGLMultisampleRenderTarget(w, h, o) : new THREE.WebGLRenderTarget(w, h, o); if (soft) this.rt.samples = 4; this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
       this.ra = T(w / 2, h / 2); this.r1 = T(w / 4, h / 4); this.r2 = T(w / 4, h / 4);
     }
     pass(m, t) { this.q.material = m; this.R.setRenderTarget(t); this.R.render(this.sc, this.cam); }
     render(scene, cam, lv, soft, night, rad) {
-      const R = this.R, z = R.getDrawingBufferSize(this.sz); this.size(z.x, z.y, lv, soft);
+      const R = this.R, z = R.getDrawingBufferSize(this.sz); const ms = soft && lv > 1; this.size(z.x, z.y, lv, ms); this.fn.uniforms.uFx.value = soft && !ms ? 1 : 0;
       R.setRenderTarget(this.rt); R.clear(); R.render(scene, cam); const su = R.shadowMap.needsUpdate; R.shadowMap.needsUpdate = false;
       const t = Math.tan((cam.fov * Math.PI) / 360); this.uC.value.set(cam.near, cam.far, t * cam.aspect, t); this.uR.value = rad;
       const dt = this.rt.depthTexture; this.uP.value.set(1 / this.w, 1 / this.h);
@@ -2795,7 +2800,7 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
     resize() {
       const w = this.cityEl.clientWidth, h = this.cityEl.clientHeight; if (!w || !h) return;
       const px = Math.max(1, this.opts.pixel | 0);
-      this.renderer.setPixelRatio(px === 1 ? Math.min(this.hq === 1 ? 1 : 1.5, devicePixelRatio) : 1 / px); this.renderer.domElement.style.imageRendering = px === 1 ? 'auto' : 'pixelated';
+      this.renderer.setPixelRatio(px === 1 ? Math.min(this.lite || this.hq ? 1.5 : 1.2, devicePixelRatio) : 1 / px); this.renderer.domElement.style.imageRendering = px === 1 ? 'auto' : 'pixelated';
       this.renderer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
       this.drawStars(w, h);
     }
@@ -2959,7 +2964,7 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
     // PC: se per un paio di secondi i fotogrammi restano lenti, si scende di un livello; non si risale, cosi non lampeggia
     watch(t) {
       const d = t - (this.wT || t); this.wT = t; if (this.grow || this.fly || d <= 0 || d > 250 || document.hidden) { this.wN = 0; this.wS = 0; return; }
-      this.wS = (this.wS || 0) + d; if ((this.wN = (this.wN || 0) + 1) < 50) return; const m = this.wS / this.wN; this.wN = 0; this.wS = 0; if (m > 45 && this.hq > 0) { this.hq--; this.resize(); }
+      this.wS = (this.wS || 0) + d; if ((this.wN = (this.wN || 0) + 1) < 50) return; const m = this.wS / this.wN; this.wN = 0; this.wS = 0; if (m > (this.hq > 1 ? 38 : 60) && this.hq > 0) { this.hq--; this.resize(); }
     }
     placeMarkers(t) {
       const els = this.root.querySelectorAll('[data-wx]'); if (!els.length) return;
