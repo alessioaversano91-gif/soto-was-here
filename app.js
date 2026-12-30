@@ -4216,6 +4216,387 @@ window.SOTO_EURO = {
       return o.filter(q => S.nat(q[0], q[1]) < 0.7);
     }
   };
+  const DEFERRARI = {
+    name: 'deferrari',
+    X: 4448.387,
+    Z: 3199.643,
+    i0: 171,
+    i1: 184,
+    j0: 121,
+    j1: 134,
+    sea: 2.5,
+    st: 2,
+    ring: 1,
+    dry: 1,
+    gd: [0, 1],
+    pw: 13,
+    stone: '#9a8c74',
+    hk: 0.84,
+    hkf: 0.62,
+    hip: 1,
+    hide: ['deferrari'],
+    add: [23, -81.8, -62.5, 0.616, 109, 32, 20, -66.1, -6.1, 0.616, 18.4, 42, 20, -119.1, -42.4, 0.616, 17, 42, 21, -131, -64.8, 0.616, 28, 21],
+    disc: [2, -8, 34, 62],
+    coast: [[-900, -900, '-'], [900, -900, '-'], [900, 900, '-'], [-900, 900, '-'], [-900, -900, '-']],
+    mix: 90,
+    face: ['#dfc39a', '#dba07c', '#ead6b0', '#d98f74', '#e2b98a', '#e6cfa6', '#d47f66', '#e6c17e'],
+    roof: ['#8d7c66', '#97836a', '#7d7774', '#a07a5c', '#a8684a'],
+    own: [[70, -112, '#cfc2a8', '#8f7d64'], [65, -56, '#d9d0bd', '#957f63'], [61, 33, '#c2a186', '#8f8272'], [98, -13, '#d8c2a4', '#8d7f6c'], [93, -9, '#d8c2a4', '#8d7f6c'], [79, -9, '#d8c2a4', '#8d7f6c'], [128, -4, '#c9b592', '#8d7f6c'], [12, 77, '#d8ceb6', '#8f7c64'], [35, 126, '#d5c8ac', '#96826a'], [86, 88, '#cbb48f', '#8d7c66'], [-46, 50, '#d3b276', '#8f7d66'], [-42, 50, '#d3b276', '#8f7d66'], [-55, 46, '#d3b276', '#8f7d66'], [-82, -62, '#dcc9a8', '#8f7b60'], [-66, -6, '#dcc9a8', '#8f7b60'], [-119, -42, '#d8c3a2', '#8f7b60'], [-131, -65, '#d8c3a2', '#8f7b60']],
+    hgt(S, x, z, hm, R) {
+      const f = thinRing(R),
+        h = S.hs(Math.round(x), Math.round(z)),
+        at = (a, b, r) => Math.hypot(x - a, z - b) < (r || 7);
+      if (at(110, -87) || at(2, -8, 26)) return 0;
+      if (at(70, -112)) return 23;
+      if (at(65, -56)) return 19;
+      if (at(61, 33)) return 27;
+      if (at(79, -9) || at(94, -13)) return 27;
+      if (at(12, 77)) return 25;
+      if (at(35, 126)) return 25;
+      if (at(86, 88)) return 27;
+      if (R.length > 8 && at(-103, -41)) return 0;
+      if (at(-82, -62, 3)) return 23;
+      if (at(-66, -6, 3) || at(-119, -42, 3) || at(-131, -65, 3)) return 20;
+      if (at(-46, 50, 12)) return hm > 24 ? 24 : 19;
+      if (at(143, 84)) return 38;
+      if (at(-70, -124) || at(-64, -122)) return hm;
+      if (hm === 5) return f.a < 45 ? 5 : 15 + h * 8;
+      return Math.min(hm, 37);
+    },
+    extra(S) {
+      const g0 = (x, z) => (S.at(x, z) - S.wy) / S.M2,
+        QH = 0.66,
+        C = '#b0a083',
+        K = '#c8b999';
+      // torre scenica del Carlo Felice: grande prisma chiaro con cornice e attico
+      {
+        const P4 = [[79, -84], [100, -114], [131, -92], [109, -60]],
+          b = g0(105, -87),
+          up = (k, y, o) => {
+            const cx = 105,
+              cz = -87.5,
+              l = Math.hypot(P4[k % 4][0] - cx, P4[k % 4][1] - cz);
+            return [S.wx(P4[k % 4][0] + (P4[k % 4][0] - cx) / l * o), S.wy + y * S.M2, S.wz(P4[k % 4][1] + (P4[k % 4][1] - cz) / l * o)];
+          };
+        const lv = [[b - 2, 0], [b + 27.35, 0], [b + 27.35, 1.2], [b + 28.09, 1.2], [b + 28.09, 0], [b + 34.74, 0], [b + 34.74, 1.6], [b + 35.78, 1.6], [b + 35.78, -1.5], [b + 34.89, -1.5]];
+        for (let q = 1; q < lv.length; q++) for (let k = 0; k < 4; k++) S.quay.push([up(k + 1, lv[q - 1][0], lv[q - 1][1]), up(k, lv[q - 1][0], lv[q - 1][1]), up(k, lv[q][0], lv[q][1]), up(k + 1, lv[q][0], lv[q][1]), q > 5 ? '#a99a80' : q === 5 ? '#c9b3a4' : '#b9ab90']);
+        S.quay.push([up(0, b + 35, -1.5), up(1, b + 35, -1.5), up(2, b + 35, -1.5), up(3, b + 35, -1.5), '#7f9a7c']);
+        S.tw = {
+          P4,
+          b
+        };
+      }
+      // torre Grimaldina dietro il Ducale
+      {
+        const b = g0(-128, -64);
+        stoneTower(S, -128, -64, [[b - 2, 6.4], [b + 26.40, 6], [b + 26.40, 7], [b + 27.72, 7], [b + 27.72, 5.6], [b + 27.06, 5.6], [b + 27.06, 4], [b + 31.02, 3.8], [b + 31.02, 4.5], [b + 31.68, 4.5], [b + 33.33, 0.1]], 4, '#a58d6c', K, 0.35 + Math.PI / 4);
+      }
+      // campanile del Gesu
+      {
+        const b = g0(-26, 52);
+        stoneTower(S, -26, 52, [[b - 2, 4.2], [b + 22.44, 4], [b + 22.44, 4.8], [b + 23.10, 4.8], [b + 23.10, 3.6], [b + 27.06, 3.5], [b + 27.06, 4.2], [b + 27.72, 4.2], [b + 27.72, 2.6], [b + 29.70, 1.6, '#6f9a86'], [b + 31.68, 0.1, '#6f9a86']], 4, '#c9a868', K, 0.72 + Math.PI / 4);
+      }
+    },
+    props(S) {
+      const R = rng(6110),
+        g = new THREE.Group(),
+        box = [],
+        cyl = [],
+        cone = [],
+        ppl = [],
+        M2 = S.M2,
+        w = S.wpm,
+        h0 = (x, z) => (S.at(x, z) - S.wy) / M2,
+        put = (x, z, h, sx, sy, sz, c, an) => box.push([x, h0(x, z) + h, z, sx, sy, sz, c, an || 0]),
+        col = (x, z, h, r, H, c) => cyl.push([x, h0(x, z) + h + H / 2, z, r, H, c]),
+        LM = o => new THREE.MeshLambertMaterial(o),
+        QH = 0.66,
+        pb = (x, z, h, sx, sy, sz, c, an) => put(x, z, h * QH, sx, sy * QH, sz, c, an),
+        cb = (x, z, h, r, H, c) => col(x, z, h * QH, r, H * QH, c);
+      // cupole: tamburo con finestre, calotta, lanterna
+      const drum = (x, z, h, r, dh, c1, c2) => {
+        const b = h0(x, z) + h * QH,
+          lt = (pr, c, n) => {
+            const m = new THREE.Mesh(new THREE.LatheGeometry(pr.map(q => new THREE.Vector2(q[0] * w, q[1] * M2)), n || 24), LM({
+              color: c,
+              side: THREE.DoubleSide
+            }));
+            m.position.set(S.wx(x), S.wy + b * M2, S.wz(z));
+            m.castShadow = m.receiveShadow = true;
+            g.add(m);
+          },
+          k = 0.6;
+        lt([[r, x === 78.4 ? -20 : -4], [r, dh * QH], [r * 1.09, dh * QH], [r * 1.09, dh * QH + 0.5], [r, dh * QH + 0.5]], c1);
+        const t = dh * QH + 0.5,
+          pr = [];
+        for (let a = 0; a <= 9; a++) {
+          const f = a / 9 * Math.PI * 0.48;
+          pr.push([Math.cos(f) * r, t + Math.sin(f) * r * k]);
+        }
+        lt(pr, c2);
+        const y = t + r * k;
+        lt([[r * 0.2, y - 0.2], [r * 0.2, y + r * 0.26], [r * 0.27, y + r * 0.26], [r * 0.14, y + r * 0.4], [0.02, y + r * 0.62]], c1, 10);
+        for (let a = 0; a < 8; a++) {
+          const f = a / 8 * 6.283 + 0.2;
+          box.push([x + Math.cos(f) * r, b + dh * QH * 0.5, z + Math.sin(f) * r, 0.35, dh * QH * 0.62, r * 0.28, '#39424c', -f]);
+          box.push([x + Math.cos(f + 0.39) * r * 0.99, b + dh * QH * 0.5, z + Math.sin(f + 0.39) * r * 0.99, 0.5, dh * QH, 0.7, '#d8caa6', -f - 0.39]);
+        }
+      };
+      drum(-55, 45, 20, 7.6, 9, '#bfa066', '#857760');
+      drum(-61, 57, 18, 3.4, 4, '#bfa066', '#857760');
+      drum(-46, 64, 18, 3.4, 4, '#bfa066', '#857760');
+      drum(78.4, -8, 24, 5, 7, '#b8a27e', '#77736a');
+      drum(16.5, 60, 22, 4.2, 7, '#c4b99f', '#827b6e');
+      [[51, 21], [46, 41], [94, 30], [65, 57]].forEach(([x, z]) => drum(x, z, 24, 4.1, 5.5, '#a38b6c', '#7b5348'));
+      // piazza: anelli concentrici, vasca bassa e grande, coppa di bronzo e getti
+      const fx = 2,
+        fz = -8,
+        Y = h0(fx, fz),
+        ring = (r0, r1, y, c) => {
+          const m = new THREE.Mesh(new THREE.RingGeometry(r0 * w, r1 * w, 72), LM({
+            color: c,
+            side: THREE.DoubleSide,
+            polygonOffset: true,
+            polygonOffsetFactor: -2,
+            polygonOffsetUnits: -2
+          }));
+          m.rotation.x = -Math.PI / 2;
+          m.position.set(S.wx(fx), S.wy + (Y + y) * M2, S.wz(fz));
+          m.receiveShadow = true;
+          g.add(m);
+          return m;
+        };
+      const dr = (r0, r1, y0, y1, c, open) => {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(r1 * w, r0 * w, (y1 - y0) * M2, 64, 1, !!open), LM({
+          color: c,
+          side: THREE.DoubleSide
+        }));
+        m.position.set(S.wx(fx), S.wy + (Y + (y0 + y1) / 2) * M2, S.wz(fz));
+        m.castShadow = m.receiveShadow = true;
+        g.add(m);
+        return m;
+      };
+      [[27.5, 33, '#6f665a'], [33, 33.8, '#a59a84'], [26.7, 27.5, '#a59a84'], [21.5, 26.7, '#5f574c']].forEach(([a, b, c], k) => ring(a, b, 0.1 + k * 0.012, c));
+      for (let k = 0; k < 48; k++) {
+        const a = k / 48 * Math.PI * 2;
+        box.push([fx + Math.cos(a) * 27.1, Y + 0.13, fz + Math.sin(a) * 27.1, 11.6, 0.04, 0.35, '#958b77', -a]);
+      }
+      ring(17.4, 21.5, 0.13, '#8a7f6e');
+      dr(17.4, 17.4, -0.3, 0.55, '#8f8470');
+      ring(15.6, 17.4, 0.57, '#a89d86');
+      const wt = ring(0, 15.6, 0.42, '#0f5f68');
+      wt.position.y += 0.18 * M2;
+      wt.material.polygonOffset = false;
+      ring(9.6, 10.2, 0.64, '#9fc9cb');
+      dr(9.4, 9.4, 0.2, 0.95, '#7d7462', 1);
+      ring(8.6, 9.4, 0.96, '#a89d86');
+      ring(0, 8.6, 0.8, '#1b7680');
+      dr(2.2, 1.6, 0.4, 2.7, '#6a4d33');
+      dr(1.6, 6.6, 2.7, 3.7, '#7c5a3a', 1);
+      ring(0, 6.5, 3.6, '#4f9aa0');
+      dr(6.6, 6.8, 3.7, 3.95, '#8a6641', 1);
+      dr(1.2, 0.8, 3.6, 4.4, '#7c5a3a');
+      const jets = [[0, 0, 5.4, 0.5, 4.2]];
+      for (let k = 0; k < 28; k++) {
+        const a = k / 28 * Math.PI * 2;
+        jets.push([Math.cos(a) * 12.8, Math.sin(a) * 12.8, 2.3, 0.24, 0.6]);
+      }
+      for (let k = 0; k < 14; k++) {
+        const a = k / 14 * Math.PI * 2;
+        jets.push([Math.cos(a) * 7.6, Math.sin(a) * 7.6, 1.9, 0.22, 0.8]);
+      }
+      {
+        const m = S.inst(g, new THREE.CylinderGeometry(0.12, 1, 1, 7, 1, true), LM({
+          color: '#ffffff',
+          transparent: true,
+          opacity: 0.72,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        }), jets, (o, q, c) => {
+          o.position.set(S.wx(fx + q[0]), S.wy + (Y + q[4] + q[2] / 2) * M2, S.wz(fz + q[1]));
+          o.scale.set(q[3] * w * 1.6, q[2] * M2, q[3] * w * 1.6);
+          c.set('#f2fbfb');
+        });
+        m.castShadow = false;
+        m.renderOrder = 2;
+      }
+      for (let k = 0; k < 90; k++) {
+        const a = R() * 6.28,
+          r = 6.4 + R() * 0.5;
+        cone.push([fx + Math.cos(a) * r, Y + 2.2, fz + Math.sin(a) * r, 0.18, 2.8]);
+      }
+      S.inst(g, new THREE.CylinderGeometry(1, 1, 1, 4), LM({
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.5,
+        depthWrite: false
+      }), cone, (o, q, c) => {
+        o.position.set(S.wx(q[0]), S.wy + q[1] * M2, S.wz(q[2]));
+        o.scale.set(q[3] * w, q[4] * M2, q[3] * w);
+        c.set('#e4f6f7');
+      }).castShadow = false;
+      // Carlo Felice: pronao a colonne, frontone; finestrelle della torre
+      {
+        const A = [34, -105],
+          B = [51, -92.5],
+          L = Math.hypot(B[0] - A[0], B[1] - A[1]),
+          u = [(B[0] - A[0]) / L, (B[1] - A[1]) / L],
+          n = [-u[1], u[0]],
+          an = Math.atan2(-u[1], u[0]),
+          at = (t, o) => [A[0] + u[0] * t + n[0] * o, A[1] + u[1] * t + n[1] * o];
+        for (let k = 0; k < 6; k++) {
+          const q = at(1.2 + k * (L - 2.4) / 5, 6);
+          cb(q[0], q[1], 1, 0.75, 12.5, '#c4b89c');
+        }
+        for (const k of [0, 5]) {
+          const q = at(1.2 + k * (L - 2.4) / 5, 2.6);
+          cb(q[0], q[1], 1, 0.75, 12.5, '#c4b89c');
+        }
+        const m = at(L / 2, 3.4);
+        pb(m[0], m[1], 0.5, L + 3, 1, 8.6, '#b8ad97', an);
+        pb(m[0], m[1], 14.6, L + 2, 2.2, 7.6, '#b9ad92', an);
+        pb(m[0], m[1], 16, L + 3, 0.6, 8.6, '#c4b89f', an);
+        for (let k = 0; k < 5; k++) pb(m[0], m[1], 16.7 + k * 0.62, (L + 2) * (1 - k * 0.19), 0.64, 7.6, '#b3a88d', an);
+        const T = S.tw;
+        if (T) for (let e = 0; e < 4; e++) {
+          const a = T.P4[e],
+            b = T.P4[(e + 1) % 4],
+            l = Math.hypot(b[0] - a[0], b[1] - a[1]),
+            ux = (b[0] - a[0]) / l,
+            uz = (b[1] - a[1]) / l,
+            an2 = Math.atan2(-uz, ux);
+          for (const y of [15.5, 18, 20.5, 23, 30.5]) for (let t = 4; t < l - 3; t += 3.6) box.push([a[0] + ux * t, T.b + y, a[1] + uz * t, 1.1, 1.1, 0.5, '#3a3f45', an2]);
+        }
+        const s = [24, -80];
+        put(s[0], s[1], 1.6, 5, 3.2, 3, '#b5a88f', 0.6);
+        put(s[0], s[1], 0.4, 8, 0.8, 6, '#9f937c', 0.6);
+        put(s[0], s[1], 4.7, 3.1, 1.5, 0.9, '#4b5a4c', 0.6);
+        put(s[0] + 1.5, s[1] - 1, 5.8, 0.8, 1.5, 0.6, '#4b5a4c', 0.6);
+        put(s[0], s[1], 6.3, 0.7, 2, 0.6, '#4b5a4c', 0.6);
+      }
+      // facciata neoclassica del Ducale: colonne binate, balaustra e statue
+      {
+        const A = [-101, -54],
+          B = [-62, -26.5],
+          L = Math.hypot(B[0] - A[0], B[1] - A[1]),
+          u = [(B[0] - A[0]) / L, (B[1] - A[1]) / L],
+          n = [-u[1], u[0]],
+          an = Math.atan2(-u[1], u[0]);
+        for (let k = 0; k < 9; k++) for (const d of [-0.7, 0.7]) {
+          const t = 3 + k * (L - 6) / 8 + d,
+            x = A[0] + u[0] * t + n[0] * 1.1,
+            z = A[1] + u[1] * t + n[1] * 1.1;
+          for (const [y, H] of [[0.6, 8], [10, 8]]) cb(x, z, y, 0.5, H, '#c9bea3');
+          if (d > 0) {
+            pb(x, z, 21.2, 0.8, 2.4, 0.8, '#bdb298', an);
+          }
+        }
+        const mx = (A[0] + B[0]) / 2 + n[0] * 0.8,
+          mz = (A[1] + B[1]) / 2 + n[1] * 0.8;
+        pb(mx, mz, 9.2, L, 1, 2.4, '#b9ad90', an);
+        pb(mx, mz, 18.8, L, 1.1, 2.6, '#b9ad90', an);
+        pb(mx, mz, 19.9, L * 0.99, 1, 0.5, '#c0b598', an);
+        pb(mx, mz, 0.3, L * 0.5, 0.6, 5, '#a99c86', an);
+      }
+      // facciata del Gesu su piazza Matteotti
+      {
+        const A = [-79, 44.5],
+          B = [-61, 23.5],
+          L = Math.hypot(B[0] - A[0], B[1] - A[1]),
+          u = [(B[0] - A[0]) / L, (B[1] - A[1]) / L],
+          n = [u[1], -u[0]],
+          an = Math.atan2(-u[1], u[0]),
+          at = (t, o) => [A[0] + u[0] * t + n[0] * o, A[1] + u[1] * t + n[1] * o];
+        for (let k = 0; k < 8; k++) {
+          const q = at(1.5 + k * (L - 3) / 7, 0.5);
+          pb(q[0], q[1], 6.5, 1.2, 13, 0.7, '#a89262', an);
+        }
+        const m = at(L / 2, 0.3);
+        pb(m[0], m[1], 13.5, L, 1.2, 1.6, '#a38f64', an);
+        pb(m[0], m[1], 18, L * 0.56, 8, 1.4, '#d3b276', an);
+        for (let k = 0; k < 4; k++) {
+          const q = at(L * (0.27 + k * 0.153), 1.1);
+          pb(q[0], q[1], 18, 1, 8, 0.6, '#a89262', an);
+        }
+        pb(m[0], m[1], 22.4, L * 0.6, 0.9, 2, '#a38f64', an);
+        for (let k = 0; k < 5; k++) pb(m[0], m[1], 23.1 + k * 0.6, L * 0.58 * (1 - k * 0.2), 0.62, 1.6, '#a58a5c', an);
+        const d = at(L / 2, 0.8);
+        pb(d[0], d[1], 2.8, 3, 5.6, 0.5, '#4a3a2c', an);
+        pb(d[0], d[1], 17.6, 2.6, 4.4, 0.9, '#39424c', an);
+      }
+      // piazza Matteotti: tendoni gialli e ombrelloni; auto e taxi in De Ferrari
+      const free = (x, z, r) => S.near && !S.busy(S.wx(x), S.wz(z));
+      for (let k = 0; k < 15; k++) {
+        const x = -112 + k % 8 * 4.4 + (k / 8 | 0) * 5,
+          z = 6 + k % 8 * 3.1 - (k / 8 | 0) * 9;
+        put(x, z, 2.9, 3.6, 0.16, 3.6, '#e2b13a', -0.6);
+        put(x, z, 1.4, 3, 1.5, 2.4, '#d9d0bd', -0.6);
+        put(x, z, 3.3, 1.7, 0.6, 1.7, '#e8bd4c', -0.6);
+      }
+      for (let k = 0; k < 18; k++) {
+        const x = -86 + k % 9 * 2.7,
+          z = -22 + k % 9 * 2.0 + (k / 9 | 0) * 3.4 + 4;
+        put(x, z, 2.5, 2.3, 0.14, 2.3, '#f1ece0', 0.6);
+        put(x, z, 1.2, 0.12, 2.4, 0.12, '#cfc8b8');
+        put(x, z, 0.4, 1, 0.75, 1, '#7a5a40');
+      }
+      const CR = ['#eceae4', '#eceae4', '#f4f4f2', '#2a2d35', '#8a8e94', '#a83a34', '#3f5f8c'],
+        car = (x, z, an) => {
+          const c = CR[R() * 7 | 0];
+          put(x, z, 0.55, 4.1, 0.75, 1.75, c, an);
+          put(x, z, 1.12, 2.2, 0.55, 1.55, '#22262e', an);
+        };
+      for (let k = 0; k < 13; k++) {
+        const a = -0.95 + k * 0.105;
+        car(fx + Math.cos(a) * 39, fz + Math.sin(a) * 39, -a + Math.PI / 2 + 0.9);
+      }
+      for (let k = 0; k < 9; k++) car(-20 + k * 3.1, -46 + k * 0.2, 1.2);
+      for (let k = 0; k < 16; k++) {
+        const a = k / 16 * 6.283,
+          x = fx + Math.cos(a) * 30.5,
+          z = fz + Math.sin(a) * 30.5;
+        if (k % 2) {
+          put(x, z, 0.45, 3, 0.5, 0.8, '#9f937c', -a + Math.PI / 2);
+        } else {
+          col(x, z, 0, 0.16, 6.4, '#2c3230');
+          put(x, z, 6.6, 0.9, 0.9, 0.9, '#f3e7c4');
+        }
+      }
+      for (let k = 0; k < 420; k++) {
+        const p = R(),
+          x = p < 0.62 ? fx + (R() - 0.5) * 100 : -118 + R() * 60,
+          z = p < 0.62 ? fz + (R() - 0.5) * 92 : -30 + R() * 74;
+        if (Math.hypot(x - fx, z - fz) < 18.5 || S.busy(S.wx(x), S.wz(z))) continue;
+        ppl.push([x, z, ['#d8dde4', '#3f5f8c', '#c94a3c', '#2a2c33', '#e9e2d2', '#d9a441', '#5f7a58'][R() * 7 | 0]]);
+      }
+      S.inst(g, new THREE.LatheGeometry([[0, 0], [0.16, 0], [0.2, 0.8], [0.26, 1.3], [0.1, 1.42], [0.15, 1.55], [0.11, 1.72], [0, 1.76]].map(q => new THREE.Vector2(q[0], q[1])), 6), LM({
+        color: '#ffffff'
+      }), ppl, (o, q, c) => {
+        o.position.set(S.wx(q[0]), S.at(q[0], q[1]) + 0.1 * M2, S.wz(q[1]));
+        o.scale.set(1.2 * w, 0.72 * M2, 1.2 * w);
+        c.set(q[2]);
+      });
+      S.inst(g, new THREE.BoxGeometry(1, 1, 1), LM({
+        color: '#ffffff'
+      }), box, (o, q, c) => {
+        o.position.set(S.wx(q[0]), S.wy + q[1] * M2, S.wz(q[2]));
+        o.rotation.y = q[7];
+        o.scale.set(q[3] * w, q[4] * M2, q[5] * w);
+        c.set(q[6]);
+      });
+      S.inst(g, new THREE.CylinderGeometry(0.92, 1, 1, 10), LM({
+        color: '#ffffff'
+      }), cyl, (o, q, c) => {
+        o.position.set(S.wx(q[0]), S.wy + q[1] * M2, S.wz(q[2]));
+        o.scale.set(q[3] * w, q[4] * M2, q[3] * w);
+        c.set(q[5]);
+      });
+      return g;
+    },
+    trees() {
+      return [];
+    }
+  };
   const PLACES = {
     genova: [{
       name: 'boccadasse',
@@ -4231,7 +4612,7 @@ window.SOTO_EURO = {
       roof: ['#948b7b', '#9b9280', '#878379', '#938a7a', '#7f7f79'],
       // case riconoscibili nella foto: [x, z, facciata, tetto]
       own: [[104, 88, '#f7c83e', '#787368'], [109, 73, '#e8562c', '#9c6f52'], [114, 80, '#ef6a35', '#979185'], [102, 63, '#ee9a92', '#838381'], [106, 51, '#f2b2a0', '#8c8981'], [114, 53, '#d6df9c', '#908b80'], [123, 59, '#c9d98f', '#938e83'], [138, 62, '#f3cda6', '#9c6b54'], [138, 85, '#f5cfae', '#988370'], [149, 68, '#f0d9a8', '#948e82'], [80, 20, '#ef8f8a', '#8f8a7f'], [89, 20, '#f5cc55', '#928d83'], [98, 12, '#ea8078', '#8b8880'], [102, 32, '#f0b9b0', '#83817c'], [65, 25, '#f3dca0', '#948f83'], [63, 36, '#f1a79c', '#8d8a80'], [57, 43, '#f6cf60', '#959185'], [49, 45, '#cddb9a', '#908c82'], [39, 46, '#f3a6a0', '#918d82'], [42, 61, '#f6d56a', '#999489'], [51, 57, '#dfe6b0', '#918c81'], [34, 66, '#f4e6be', '#989286'], [28, 72, '#efe0b4', '#948f83']]
-    }],
+    }, DEFERRARI],
     marsiglia: [VIEUXPORT, LESGOUDES]
   };
   function stoneMat(m, wpm, wall) {
@@ -4307,6 +4688,19 @@ window.SOTO_EURO = {
       return ins;
     };
     const near = (x, z) => {
+      if (P.dry) return {
+        d: 99,
+        px: x,
+        pz: z + 99,
+        t: 'Q',
+        w: {
+          Q: 0,
+          B: 0,
+          T: 0,
+          R: 0,
+          M: 0
+        }
+      };
       let bd = 1e9,
         bx = 0,
         bz = 0,
@@ -4436,7 +4830,32 @@ window.SOTO_EURO = {
         return b;
       },
       // terreno: griglia fine agganciata ai bordi della mappa; i vertici vicini alla costa ci si appoggiano sopra
-      build(corAt, mats, quay, green) {
+      build(cA0, mats, quay, green) {
+        const smooth = (X, Z) => {
+            let a = 0,
+              n = 0;
+            for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) {
+              const g = cA0(X + i * 13 * wpm, Z + j * 13 * wpm);
+              if (g !== null) {
+                a += g;
+                n++;
+              }
+            }
+            return n ? a / n : cA0(X, Z);
+          },
+          mid = P.disc ? smooth(wx(P.disc[0]), wz(P.disc[1])) : 0;
+        const corAt = P.dry ? (X, Z) => {
+          const x = lx(X),
+            z = lz(Z),
+            k = sst(0, 45, Math.min(x - x0, x0 + W - x, z - z0, z0 + H - z)),
+            g = cA0(X, Z);
+          let h = g * (1 - k) + smooth(X, Z) * k;
+          if (P.disc) {
+            const q = sst(P.disc[3], P.disc[2], Math.hypot(x - P.disc[0], z - P.disc[1]));
+            h = h * (1 - q) + mid * q;
+          }
+          return h;
+        } : cA0;
         api.nat = (X, Z) => green(X, Z, 'pkt');
         api.T1 = new THREE.Color('#beb5a3');
         api.T2 = new THREE.Color();
@@ -5745,7 +6164,8 @@ window.SOTO_EURO = {
     }
     const fpMesh = function* (r) {
       const rCity = r;
-      let gst = null;
+      let gst = null,
+        bigHip = 0;
       const sxm = NX * cs / G.fpW,
         szm = NZ * cs / G.fpH,
         nB = G.fp.length,
@@ -6018,7 +6438,7 @@ window.SOTO_EURO = {
             return yT;
           }
         }
-        for (const d0 of [7.5, 5.8, 4.4, 3.2, 2.2]) {
+        for (const d0 of bigHip ? [17, 14, 11, 9, 7.5, 5.8, 4.4, 3.2, 2.2] : [7.5, 5.8, 4.4, 3.2, 2.2]) {
           const d = d0 * wpm,
             I = S.map(R => inset(R, d));
           if (!(sA(I[0]) < 0 && -sA(I[0]) > 0.02 * ar && I.every((R, k) => R.every(pt => pip(pt[0], pt[1], O)) && (k === 0 || sA(R) > 0)))) continue;
@@ -6036,7 +6456,7 @@ window.SOTO_EURO = {
           } // i cortili restano aperti
           if (!good) continue;
           const E = S.map(R => inset(R, -e)),
-            rh = Math.min(5 * hU, d * SL),
+            rh = Math.min((bigHip ? 3.4 : 5) * hU, d * SL),
             yT = yR + rh,
             mns = (id === 'lione' || id === 'marsiglia') && d0 < 5 ? 1 : 0;
           dark();
@@ -6056,7 +6476,7 @@ window.SOTO_EURO = {
               tri(v0, v2, v3);
             }
           });
-          if (ar > 520 * wpm * wpm) col.set(['#8f8a85', '#9b958d', '#837f7e'][r() * 3 | 0]);else col.lerp(GREY, 0.3).multiplyScalar(0.94);
+          if (ar > 520 * wpm * wpm && !bigHip) col.set(['#8f8a85', '#9b958d', '#837f7e'][r() * 3 | 0]);else col.lerp(GREY, 0.3).multiplyScalar(0.94);
           flatTop(I, yT, 1, sd);
           const n = 1 + (r() * Math.min(4, ar / (260 * wpm * wpm)) | 0);
           for (let k = 0; k < n; k++) {
@@ -6147,6 +6567,7 @@ window.SOTO_EURO = {
         }
         const inP = own,
           SC = own ? PLS.sc(cx, cz) : null;
+        bigHip = SC && SC.P.hip ? 1 : 0;
         if (PLS && !own && PLS.has(cx, cz)) gst = {
           on: 1,
           q: q0,
@@ -6176,7 +6597,7 @@ window.SOTO_EURO = {
         }
         const pit = inP ? 3.5 * wpm : pitch,
           rows = Math.max(1, Math.round(hm / (inP ? 3 : 3.5))),
-          bh = Math.max(0.02, hm * hU * (inP ? SC.P.hk || 0.84 : 1)),
+          bh = Math.max(0.02, hm * hU * (inP ? SC.P.hkf ? SC.P.hkf + (0.95 - SC.P.hkf) * SC.sst(55, 0, Math.min(SC.lx(cx) - SC.x0, SC.x0 + SC.W - SC.lx(cx), SC.lz(cz) - SC.z0, SC.z0 + SC.H - SC.lz(cz))) : SC.P.hk || 0.84 : 1)),
           yB = g0 - 0.015,
           yR = g1 + bh,
           sd = (() => {
@@ -6192,7 +6613,8 @@ window.SOTO_EURO = {
         const tn = tints.find(q => cx > q[0] && cx < q[2] && cz > q[1] && cz < q[3]),
           FACE = tn ? tn[4] : HPAL ? HPAL[0] : p.face;
         const oP = inP ? PLS.own(cx, cz) : null;
-        if (inP) col.copy(cc(oP ? oP[2] : SC.P.face[hash('b' + Math.round(SC.lx(cx)) + ':' + Math.round(SC.lz(cz))) * SC.P.face.length | 0]));else jit(col.copy(cc(tall ? tallC : FACE[fk * FACE.length | 0])), (r() - 0.5) * 0.07);
+        const mixB = inP && !oP && SC.P.mix && SC.hs(Math.round(SC.lx(cx)) * 0.37, Math.round(SC.lz(cz))) < SC.sst(SC.P.mix, 12, Math.min(SC.lx(cx) - SC.x0, SC.x0 + SC.W - SC.lx(cx), SC.lz(cz) - SC.z0, SC.z0 + SC.H - SC.lz(cz)));
+        if (inP && !mixB) col.copy(cc(oP ? oP[2] : SC.P.face[hash('b' + Math.round(SC.lx(cx)) + ':' + Math.round(SC.lz(cz))) * SC.P.face.length | 0]));else jit(col.copy(cc(tall ? tallC : FACE[fk * FACE.length | 0])), (r() - 0.5) * 0.07);
         const vB = (yB - g1) / bh * rows;
         // Stile di facciata: 0 palazzo tradizionale, 1 condominio moderno con balconi, 2 vetrata continua (torri), 3 capannone.
         const ar0 = Math.abs(sA(O)) / (wpm * wpm),
@@ -6257,13 +6679,13 @@ window.SOTO_EURO = {
         let tp = yR,
           hT = 0;
         const faceC = HQ ? new THREE.Color(Cc[wv0 * 3] / 255, Cc[wv0 * 3 + 1] / 255, Cc[wv0 * 3 + 2] / 255) : null;
-        if (HQ && !tall && hm < 34 && sty !== 3 && (sty === 0 || s2 < 0.12) && ar > 14 * wpm * wpm && ar < 9000 * wpm * wpm && (inP && !(SC.P.flat && sd * 5.3 % 1 < SC.P.flat) || sd * 3.7 % 1 > (id === 'genova' ? 0.28 : 0.1))) hT = hqRoof(rings, yR, sd, ar, hm, rows, bh, sdW, wk, faceC, inP ? oP && oP[3] ? oP[3] : SC.P.roof[(sd * 977 | 0) % SC.P.roof.length] : null);
+        if (HQ && !tall && hm < 34 && sty !== 3 && (sty === 0 || s2 < 0.12) && ar > 14 * wpm * wpm && ar < 9000 * wpm * wpm && (inP && !(SC.P.flat && sd * 5.3 % 1 < SC.P.flat) || sd * 3.7 % 1 > (id === 'genova' ? 0.28 : 0.1))) hT = hqRoof(rings, yR, sd, ar, hm, rows, bh, sdW, wk, faceC, inP && !mixB ? oP && oP[3] ? oP[3] : SC.P.roof[(sd * 977 | 0) % SC.P.roof.length] : null);
         if (HQ && sty < 2 && hm < 45) facQ.push([O, g1, yR, bh, rows, sd, sty, hT > 0, faceC, inP ? 3.5 * wpm : 0]);
         if (hT) {
           tp = hT;
           if (r() < 0.03) smokeAt.push([cx, cz, tp]);
         } else if (pitched) {
-          jit(col.copy(cc(RF[r() * RF.length | 0])), (r() - 0.5) * 0.06);
+          jit(col.copy(cc((bigHip && !mixB ? SC.P.roof : RF)[r() * (bigHip && !mixB ? SC.P.roof : RF).length | 0])), (r() - 0.5) * 0.06);
           const rh = Math.min(4.5 * hU, 0.4 * Math.sqrt(ar)),
             I = O.map(pt => [cx + (pt[0] - cx) * 0.42, cz + (pt[1] - cz) * 0.42]);
           for (let a = 0; a < O.length; a++) {
@@ -6297,7 +6719,7 @@ window.SOTO_EURO = {
           if (ok) {
             const rh = d * 0.85 * (hU / wpm) * 0.5,
               mns = id === 'lione' || id === 'marsiglia' ? 1 : 0; // abbaini solo dove le mansarde sono di casa
-            jit(col.copy(cc(RF[r() * RF.length | 0])), (r() - 0.5) * 0.06);
+            jit(col.copy(cc((bigHip && !mixB ? SC.P.roof : RF)[r() * (bigHip && !mixB ? SC.P.roof : RF).length | 0])), (r() - 0.5) * 0.06);
             rings.forEach((R, rn) => {
               const I = IN[rn];
               for (let a = 0; a < R.length; a++) {
@@ -6327,6 +6749,7 @@ window.SOTO_EURO = {
             }
           } else {
             jit(col.copy(cc(tall ? '#8f8a98' : sty || ar0 > 900 ? ['#7d7a84', '#8f8b93', '#74787f', '#8a857e'][r() * 4 | 0] : RF[r() * RF.length | 0])).lerp(GREY, sty || ar0 > 900 ? 0 : HQ ? 0.6 : 0.35), (r() - 0.5) * 0.05);
+            if (bigHip && !mixB) col.copy(cc(SC.P.roof[(sd * 977 | 0) % SC.P.roof.length])).multiplyScalar(0.92);
             // Tetto piano: guaina, terrazza piastrellata o tetto verde; parapetto e volumi tecnici.
             const rt = tall || ar0 > 900 ? s2 > 0.9 ? 2 : 0 : s2 > 0.94 ? 2 : !sty && sd * 3.7 % 1 < 0.35 ? 1 : 0,
               par = !coarse && ar0 > 70 ? 0.26 : 0,
