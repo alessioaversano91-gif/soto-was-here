@@ -3471,6 +3471,514 @@ window.SOTO_EURO = {
     lione: [[45.757, 4.824, 45.768, 4.829, ['#e2a070', '#d98866', '#ecc08a', '#c97a5a', '#e8b47e']], [45.768, 4.826, 45.78, 4.838, ['#e9cf9a', '#e3bd7e', '#f0dcb2', '#d9b072']], [45.757, 4.85, 45.765, 4.863, ['#cfd0d6', '#b9bcc6', '#e2e0de', '#a9b0bc']]],
     marsiglia: [[43.2975, 5.364, 43.301, 5.371, ['#f2c27a', '#e89a6e', '#f5dca0', '#e6b4a0', '#cfe0d8']]]
   };
+  /* Luoghi rifatti su misura guardando foto vere (solo PC): un rettangolo della griglia viene sostituito da un terreno fine con la costa disegnata a mano.
+     Coordinate in metri dal punto di riferimento (x verso est, z verso sud). Tipi di costa: Q banchina, B spiaggia, T terrazza sul mare, R scogliera. */
+  const PLACES = {
+    genova: {
+      name: 'boccadasse',
+      X: 7593.4,
+      Z: 5034.5,
+      i0: 301,
+      i1: 312,
+      j0: 202,
+      j1: 207,
+      sea: 2.5,
+      coast: [[-69, 90.5, 'Q'], [-58, 97, 'Q'], [-46, 103, 'Q'], [-37, 114, 'Q'], [-30, 124, 'R'], [-17, 131, 'R'], [-4, 128, 'Q'], [4, 118, 'Q'], [16, 105, 'Q'], [31, 91, 'Q'], [46, 78, 'Q'], [56, 70, 'Q'], [60, 66, 'B'], [66, 70, 'B'], [75, 74.5, 'B'], [84, 76.5, 'B'], [92, 76, 'T'], [88, 87, 'T'], [87, 98, 'T'], [99, 109, 'T'], [113, 102, 'T'], [122, 90, 'R'], [128, 99, 'R'], [138, 103, 'R'], [150, 97, 'R'], [155, 86, 'R'], [166, 80, 'R'], [181, 81, 'R'], [196, 85, 'R'], [209, 88, 'R'], [231.7, 90.5, 'R']],
+      face: ['#f3c452', '#ea8d84', '#f4e3b2', '#d3dc96', '#ef9b5c', '#f3b5a2', '#e9826e', '#f6d889', '#e4e6b8', '#f0a58e'],
+      roof: ['#948b7b', '#9b9280', '#878379', '#938a7a', '#7f7f79'],
+      // case riconoscibili nella foto: [x, z, facciata, tetto]
+      own: [[104, 88, '#f7c83e', '#787368'], [109, 73, '#e8562c', '#9c6f52'], [114, 80, '#ef6a35', '#979185'], [102, 63, '#ee9a92', '#838381'], [106, 51, '#f2b2a0', '#8c8981'], [114, 53, '#d6df9c', '#908b80'], [123, 59, '#c9d98f', '#938e83'], [138, 62, '#f3cda6', '#9c6b54'], [138, 85, '#f5cfae', '#988370'], [149, 68, '#f0d9a8', '#948e82'], [80, 20, '#ef8f8a', '#8f8a7f'], [89, 20, '#f5cc55', '#928d83'], [98, 12, '#ea8078', '#8b8880'], [102, 32, '#f0b9b0', '#83817c'], [65, 25, '#f3dca0', '#948f83'], [63, 36, '#f1a79c', '#8d8a80'], [57, 43, '#f6cf60', '#959185'], [49, 45, '#cddb9a', '#908c82'], [39, 46, '#f3a6a0', '#918d82'], [42, 61, '#f6d56a', '#999489'], [51, 57, '#dfe6b0', '#918c81'], [34, 66, '#f4e6be', '#989286'], [28, 72, '#efe0b4', '#948f83']]
+    }
+  };
+  function placeScene(P, C) {
+    const {
+        ox,
+        oz,
+        cs,
+        wpm,
+        wy
+      } = C,
+      M2 = 1.9 * wpm,
+      W = (P.i1 - P.i0 + 1) * 25,
+      H = (P.j1 - P.j0 + 1) * 25,
+      x0 = P.i0 * 25 - P.X,
+      z0 = P.j0 * 25 - P.Z,
+      ST = 1.25,
+      nx = Math.round(W / ST) + 1,
+      nz = Math.round(H / ST) + 1;
+    const wx = x => ox + (P.X + x) * wpm,
+      wz = z => oz + (P.Z + z) * wpm,
+      lx = X => (X - ox) / wpm - P.X,
+      lz = Z => (Z - oz) / wpm - P.Z,
+      K = P.coast,
+      nk = K.length;
+    const hs = (a, b) => {
+        const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+        return v - Math.floor(v);
+      },
+      ns = (x, z) => {
+        const i = Math.floor(x),
+          j = Math.floor(z),
+          u = x - i,
+          v = z - j,
+          a = u * u * (3 - 2 * u),
+          b = v * v * (3 - 2 * v);
+        return (hs(i, j) * (1 - a) + hs(i + 1, j) * a) * (1 - b) + (hs(i, j + 1) * (1 - a) + hs(i + 1, j + 1) * a) * b;
+      };
+    const sst = (a, b, v) => {
+      const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    };
+    // distanza con segno dalla costa (positiva a terra), punto piu vicino e pesi dei tipi di costa
+    const poly = K.map(q => [q[0], q[1]]).concat([[x0 + W, z0 - 50], [x0, z0 - 50]]);
+    const inL = (x, z) => {
+      let ins = false;
+      for (let a = 0, b = poly.length - 1; a < poly.length; b = a++) if (poly[a][1] > z !== poly[b][1] > z && x < (poly[b][0] - poly[a][0]) * (z - poly[a][1]) / (poly[b][1] - poly[a][1]) + poly[a][0]) ins = !ins;
+      return ins;
+    };
+    const near = (x, z) => {
+      let bd = 1e9,
+        bx = 0,
+        bz = 0,
+        t0 = 'Q';
+      const w = {
+        Q: 0,
+        B: 0,
+        T: 0,
+        R: 0
+      };
+      for (let k = 1; k < nk; k++) {
+        const A = K[k - 1],
+          B2 = K[k],
+          dx = B2[0] - A[0],
+          dz = B2[1] - A[1],
+          t = Math.max(0, Math.min(1, ((x - A[0]) * dx + (z - A[1]) * dz) / (dx * dx + dz * dz))),
+          px = A[0] + dx * t,
+          pz = A[1] + dz * t,
+          d = Math.hypot(x - px, z - pz);
+        w[A[2]] += 1 / Math.pow(d + 1.5, 4);
+        if (d < bd) {
+          bd = d;
+          bx = px;
+          bz = pz;
+          t0 = A[2];
+        }
+      }
+      const S = w.Q + w.B + w.T + w.R;
+      return {
+        d: inL(x, z) ? bd : -bd,
+        px: bx,
+        pz: bz,
+        t: t0,
+        w: {
+          Q: w.Q / S,
+          B: w.B / S,
+          T: w.T / S,
+          R: w.R / S
+        }
+      };
+    };
+    // quota in metri sul mare
+    const strata = (x, z) => {
+      const a = x * 0.62 - z * 0.78,
+        v = x * 0.78 + z * 0.62,
+        rg = (p, o) => {
+          const u = a / p + 0.9 * ns(a * 0.05 + o, v * 0.035),
+            k = Math.floor(u),
+            f = u - k;
+          return (f < 0.66 ? f / 0.66 : (1 - f) / 0.34) * sst(0.22, 0.7, ns(k * 3.7 + o, v * 0.055 + k));
+        };
+      return 0.72 * rg(8.6, 3) + 0.34 * rg(4.1, 9) + 0.12 * ns(x * 0.6, z * 0.6);
+    };
+    const land = (q, x, z) => {
+      const d = q.d,
+        r2 = (a, f) => Math.max(0, d - f) * a;
+      return q.w.Q * (3.1 + r2(0.3, 11)) + q.w.B * (Math.min(2.7, 0.15 + d * 0.085) + r2(0.22, 34)) + q.w.T * (4.1 + r2(0.12, 26)) + q.w.R * (6.6 + r2(0.24, 6));
+    };
+    const sea = (q, x, z) => {
+      const d = -q.d,
+        st = strata(x, z);
+      return q.w.B * (0.15 - d * 0.075) + (q.w.Q + q.w.T) * (-1.6 - d * 0.03 + 1.5 * sst(13, 3, d) * (st - 0.55)) + q.w.R * (6.1 * sst(17, 0, d) * (0.3 + 0.75 * st) + 4.2 * sst(52, 16, d) * Math.max(0, st - 0.12) - 1.35 - 0.022 * d);
+    };
+    let HH = null,
+      G0 = null;
+    const at = (X, Z) => {
+      const u = Math.max(0, Math.min(nx - 1.001, (lx(X) - x0) / ST)),
+        v = Math.max(0, Math.min(nz - 1.001, (lz(Z) - z0) / ST)),
+        i = Math.floor(u),
+        j = Math.floor(v),
+        a = u - i,
+        b = v - j,
+        o = j * nx + i;
+      return (HH[o] * (1 - a) + HH[o + 1] * a) * (1 - b) + (HH[o + nx] * (1 - a) + HH[o + nx + 1] * a) * b;
+    };
+    const api = {
+      P,
+      fps: [],
+      wx,
+      wz,
+      lx,
+      lz,
+      near,
+      inC: (i, j) => i >= P.i0 && i <= P.i1 && j >= P.j0 && j <= P.j1,
+      has: (X, Z) => {
+        const x = lx(X),
+          z = lz(Z);
+        return x >= x0 && x <= x0 + W && z >= z0 && z <= z0 + H;
+      },
+      h: (X, Z) => at(X, Z),
+      dry: (X, Z) => inL(lx(X), lz(Z)),
+      M2,
+      own: (X, Z) => {
+        const x = lx(X),
+          z = lz(Z);
+        let b = null,
+          bd = 6;
+        P.own.forEach(q => {
+          const d = Math.hypot(q[0] - x, q[1] - z);
+          if (d < bd) {
+            bd = d;
+            b = q;
+          }
+        });
+        return b;
+      },
+      // terreno: griglia fine agganciata ai bordi della mappa; i vertici vicini alla costa ci si appoggiano sopra
+      build(corAt, mats, quay) {
+        HH = new Float32Array(nx * nz);
+        G0 = new Array(nx * nz);
+        const PX = new Float32Array(nx * nz),
+          PZ = new Float32Array(nx * nz),
+          col = new Float32Array(nx * nz * 3),
+          c = new THREE.Color(),
+          c2 = new THREE.Color(),
+          C3 = h => new THREE.Color(h);
+        const PEB = C3('#8d877c'),
+          WETP = C3('#5f594f'),
+          PAV = C3('#94806a'),
+          TER = C3('#82786a'),
+          ROCK = C3('#4b4136'),
+          ROCK2 = C3('#84725b'),
+          MOSS = C3('#66602a'),
+          URB = C3('#7a726a'),
+          GRN = C3('#4f6f2c'),
+          BED = C3('#1f4a42');
+        for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+          const o = j * nx + i;
+          let x = x0 + i * ST,
+            z = z0 + j * ST,
+            q = near(x, z);
+          const eb = Math.min(i, nx - 1 - i, j) * ST,
+            brd = eb < 0.01 || j === nz - 1;
+          if (!brd && Math.abs(q.d) < ST * 0.52) {
+            x += (q.px - x) * (q.d >= 0 ? 0.98 : 1.0);
+            z += (q.pz - z) * (q.d >= 0 ? 0.98 : 1.0);
+            if (q.d < 0 && q.t !== 'B' && q.t !== 'R') {
+              const l = Math.abs(q.d) || 1;
+              x = q.px + (x0 + i * ST - q.px) / l * 0.12;
+              z = q.pz + (z0 + j * ST - q.pz) / l * 0.12;
+            }
+          }
+          const L = q.d >= 0;
+          let m = L ? land(q, x, z) : sea(q, x, z),
+            y = wy + m * M2;
+          const g = corAt(wx(x0 + i * ST), wz(z0 + j * ST));
+          if (L && g !== null) {
+            const k = 1 - sst(0, 26, eb);
+            y = y * (1 - k) + g * k;
+          } else if (!L) {
+            const k = 1 - sst(4, 26, Math.min(i, nx - 1 - i, nz - 1 - j) * ST);
+            y -= k * 3.5 * M2;
+          }
+          HH[o] = y;
+          PX[o] = wx(x);
+          PZ[o] = wz(z);
+          G0[o] = q;
+          m = (y - wy) / M2;
+          const n1 = ns(x * 0.35, z * 0.35),
+            n2 = ns(x * 1.7 + 3, z * 1.7),
+            st = strata(x, z);
+          let w = q.w;
+          c.copy(URB).multiplyScalar(0.94 + 0.12 * n1);
+          if (L) {
+            c2.copy(PAV).multiplyScalar(0.92 + 0.16 * n2);
+            c.lerp(c2, w.Q * sst(13, 9, q.d));
+            c2.copy(TER).multiplyScalar(0.92 + 0.14 * n2);
+            c.lerp(c2, w.T);
+            c2.copy(PEB).lerp(WETP, sst(5, 0.5, q.d)).multiplyScalar(0.86 + 0.28 * hs(i * 1.3, j * 2.1));
+            c.lerp(c2, sst(0.45, 0.6, w.B) * sst(33, 30, q.d));
+            c2.copy(GRN).multiplyScalar(0.8 + 0.4 * n1);
+            c.lerp(c2, sst(0.5, 0.8, w.R) * sst(0.38, 0.55, ns(x * 0.045 + 5, z * 0.05)) * sst(158, 164, x));
+            c2.copy(ROCK2).multiplyScalar(0.8 + 0.35 * st);
+            c.lerp(c2, w.R * sst(7, 3, q.d));
+          } else {
+            const ly = ns((x * 0.62 - z * 0.78) * 1.5, (x * 0.78 + z * 0.62) * 0.12);
+            c.copy(ROCK).lerp(ROCK2, Math.min(1, st * 0.6 + ly * 0.55)).multiplyScalar(0.6 + 0.35 * n2 + 0.35 * ly);
+            c.lerp(MOSS, sst(1.7, 0.3, m) * 0.55 * n1);
+            if (w.B > 0.5) c.copy(WETP).lerp(BED, sst(0, 10, -q.d));
+            if (m < -0.4) c.lerp(BED, 0.6);
+          }
+          col[o * 3] = c.r;
+          col[o * 3 + 1] = c.g;
+          col[o * 3 + 2] = c.b;
+        }
+        const P3 = new Float32Array(nx * nz * 3),
+          ix = [];
+        for (let o = 0; o < nx * nz; o++) {
+          P3[o * 3] = PX[o];
+          P3[o * 3 + 1] = HH[o];
+          P3[o * 3 + 2] = PZ[o];
+        }
+        for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+          const a = j * nx + i,
+            b = a + nx,
+            e = b + 1,
+            d = a + 1;
+          if (Math.abs(HH[a] - HH[e]) < Math.abs(HH[b] - HH[d])) ix.push(a, b, e, a, e, d);else ix.push(a, b, d, b, e, d);
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(P3, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        geo.setIndex(ix);
+        geo.computeVertexNormals();
+        const m = new THREE.Mesh(geo, mats.ground);
+        m.castShadow = m.receiveShadow = true;
+        // muri di banchina e terrazza, con copertina
+        const seg = (A, B2, top, wall, cap) => {
+          const L = Math.hypot(B2[0] - A[0], B2[1] - A[1]),
+            n = Math.max(1, Math.round(L / 6));
+          for (let k = 0; k < n; k++) {
+            const f = t => [A[0] + (B2[0] - A[0]) * t / n, A[1] + (B2[1] - A[1]) * t / n],
+              a = f(k),
+              b = f(k + 1),
+              nx2 = -(b[1] - a[1]) / (L / n),
+              nz2 = (b[0] - a[0]) / (L / n),
+              pt = (q, o, y) => [wx(q[0] + nx2 * o), y, wz(q[1] + nz2 * o)],
+              ya = wy + top * M2,
+              lo = wy - 2 * M2;
+            quay.push([pt(a, 0.35, lo), pt(b, 0.35, lo), pt(b, 0.35, ya), pt(a, 0.35, ya), wall], [pt(a, 0.35, ya), pt(b, 0.35, ya), pt(b, -0.75, ya), pt(a, -0.75, ya), cap], [pt(a, -0.75, ya), pt(b, -0.75, ya), pt(b, -0.75, ya - 1.2 * M2), pt(a, -0.75, ya - 1.2 * M2), wall]);
+          }
+        };
+        for (let k = 1; k < nk; k++) {
+          const A = K[k - 1],
+            B2 = K[k];
+          if (A[2] === 'Q' && A[0] > -76) seg(A, B2, 3.75, '#8b7a62', '#a89a80');
+          if (A[2] === 'T') seg(A, B2, 5.0, '#766c5c', '#9c9280');
+        }
+        // fondale che traspare: smeraldo vicino a riva, alghe scure, schiuma sugli scogli
+        const N = nx * nz,
+          A4 = new Float32Array(N * 4),
+          Q3 = new Float32Array(N * 3),
+          TQ = C3('#128a72'),
+          DEEP = C3('#0a5c70'),
+          ALG = C3('#16402f'),
+          FOAM = C3('#f3fbfb'),
+          jx = [];
+        for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+          const o = j * nx + i,
+            q = G0[o],
+            x = x0 + i * ST,
+            z = z0 + j * ST,
+            d = -q.d;
+          Q3[o * 3] = wx(x);
+          Q3[o * 3 + 1] = wy + 0.012 * M2 + 0.0004;
+          Q3[o * 3 + 2] = wz(z);
+          const w1 = ns(x * 0.07 + 11, z * 0.07),
+            w2 = ns(x * 0.3, z * 0.3),
+            al = sst(0.42, 0.66, w1 * 0.55 + w2 * 0.2 + 0.25 * ns(x * 0.9, z * 0.9)) * sst(1, 7, d) * sst(52, 28, d);
+          c.copy(TQ).lerp(DEEP, sst(8, 46, d));
+          c.lerp(ALG, al * 0.8);
+          let a = 0.86 * sst(64, 26, d);
+          const m = (HH[o] - wy) / M2,
+            fo = Math.max(sst(-1.1, -0.1, m) * sst(0.5, 0.75, ns(x * 0.55 + 2, z * 0.55) * 0.6 + q.w.R * 0.42 + 0.12), 0.75 * q.w.R * sst(0.55, 0.8, ns(x * 0.22, z * 0.5 + x * 0.3)) * sst(46, 22, d) * sst(3, 12, d), q.w.B * sst(2.2, 0.4, d) * 0.8);
+          if (d > 0) {
+            c.lerp(FOAM, fo * 0.85);
+            a = Math.max(a, fo * 0.85);
+          }
+          const ed = Math.min(i, nx - 1 - i, nz - 1 - j) * ST;
+          a *= sst(2, 34, ed);
+          A4[o * 4] = c.r;
+          A4[o * 4 + 1] = c.g;
+          A4[o * 4 + 2] = c.b;
+          A4[o * 4 + 3] = a;
+        }
+        for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+          const a = j * nx + i,
+            b = a + nx;
+          if (Math.max(G0[a].d, G0[b].d, G0[a + 1].d, G0[b + 1].d) > 3 || Math.max(A4[a * 4 + 3], A4[b * 4 + 3], A4[a * 4 + 7], A4[b * 4 + 7]) < 0.01) continue;
+          jx.push(a, b, b + 1, a, b + 1, a + 1);
+        }
+        const sg = new THREE.BufferGeometry();
+        sg.setAttribute('position', new THREE.BufferAttribute(Q3, 3));
+        sg.setAttribute('color', new THREE.BufferAttribute(A4, 4));
+        sg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N * 3).map((v, k) => k % 3 === 1 ? 1 : 0), 3));
+        sg.setIndex(jx);
+        const sm = new THREE.Mesh(sg, new THREE.MeshLambertMaterial({
+          vertexColors: true,
+          transparent: true,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -2,
+          polygonOffsetUnits: -2
+        }));
+        sm.receiveShadow = true;
+        sm.renderOrder = 1;
+        return [m, sm];
+      },
+      // barche in secca, bagnanti, ombrelloni, tende bianche, barchette nella cala
+      props() {
+        const R = rng(8123),
+          g = new THREE.Group(),
+          box = [],
+          hull = [],
+          umb = [],
+          ppl = [],
+          pos = (x, z, y) => [wx(x), y === undefined ? at(wx(x), wz(z)) : y, wz(z)],
+          WH = ['#f4f3ee', '#eceae2', '#f7f6f2', '#e4ebee', '#f1ede2'],
+          CB = ['#2f78b8', '#2f8f7a', '#e9ecee', '#c94a3c', '#3aa0c8', '#f0ede4'];
+        const boat = (x, z, ang, up, col, len, y) => hull.push([...pos(x, z, y), ang, up, col, len || 6.2]);
+        // fila lungo il muretto, come nella foto, e il gruppo in fondo alla discesa
+        const line = [[4, 118], [16, 105], [31, 91], [46, 78], [55, 71]];
+        let run = 0;
+        for (let k = 1; k < line.length; k++) {
+          const A = line[k - 1],
+            B2 = line[k],
+            L = Math.hypot(B2[0] - A[0], B2[1] - A[1]),
+            ux = (B2[0] - A[0]) / L,
+            uz = (B2[1] - A[1]) / L;
+          for (let t = (3.1 - run % 3.1) % 3.1; t < L; t += 3.1) {
+            if (R() < 0.06) continue;
+            boat(A[0] + ux * t + uz * 4.2, A[1] + uz * t - ux * 4.2, Math.atan2(ux, uz) + 0.25 + (R() - 0.5) * 0.16, 1, WH[R() * 5 | 0]);
+          }
+          run += L;
+        }
+        for (let k = 0; k < 13; k++) boat(-3 + k % 5 * 3.1 + R(), 112 + (k / 5 | 0) * 5.6 - k % 5 * 2.9, 0.7 + (R() - 0.5) * 0.4, R() < 0.5 ? 1 : 0, R() < 0.5 ? CB[R() * 6 | 0] : WH[R() * 5 | 0]);
+        boat(88, 62, 2.2, 0, '#2f8fc0', 6.4);
+        boat(78, 55, 0.5, 0, '#f2f1ea', 5.6);
+        boat(91, 57, 1.9, 0, '#3f6fa8', 5);
+        boat(69, 58, 0.9, 0, '#c94a3c', 4.6);
+        boat(72, 100, 1.1, 0, '#4a7fc0', 4.4, wy - 0.05 * M2);
+        boat(58, 118, 2.4, 0, '#f4f3ee', 5.8, wy - 0.05 * M2);
+        boat(96, 122, 0.4, 0, '#e9b23a', 4.6, wy - 0.05 * M2);
+        const TW = ['#3f8fc8', '#e85a4a', '#f2c63e', '#f4f2ec', '#4aa884', '#f08aa0', '#6a6fc0'],
+          SK = ['#c98f6c', '#e0ab86', '#a8714f', '#d99d78'];
+        for (let k = 0; k < 150; k++) {
+          const x = 60 + R() * 34,
+            z = 44 + R() * 32,
+            q = near(x, z);
+          if (q.d < 2.5 || q.d > 27 || q.w.B < 0.62) continue;
+          const [X, Y, Z] = pos(x, z),
+            an = R() * 3.1;
+          box.push([X, Y + 0.05 * M2, Z, 1.9 * wpm, 0.06 * M2, 0.95 * wpm, TW[R() * 7 | 0], an]);
+          if (R() < 0.66) {
+            box.push([X, Y + 0.18 * M2, Z, 1.5 * wpm, 0.2 * M2, 0.42 * wpm, SK[R() * 4 | 0], an]);
+          } else if (R() < 0.6) ppl.push([X + 1.2 * wpm, Y, Z, SK[R() * 4 | 0]]);
+          if (R() < 0.2) umb.push([X + wpm, Y, Z, TW[R() * 7 | 0], 1.25]);
+        }
+        for (let k = 0; k < 26; k++) {
+          const t = R(),
+            x = 8 + 50 * t + (R() - 0.5) * 3 - 7,
+            z = 113 - 45 * t - 7;
+          const q = near(x, z);
+          if (q.d < 6) continue;
+          const [X, Y, Z] = pos(x, z);
+          ppl.push([X, Y, Z, ['#d8dde4', '#3f5f8c', '#c94a3c', '#2a2c33', '#e9e2d2'][R() * 5 | 0]]);
+        }
+        // terrazza del ristorante sul promontorio: teli bianchi e tavoli
+        [[92.5, 88], [92, 93.5], [96, 97.5], [100, 101.5], [105, 101.5], [110, 97]].forEach(([x, z], k) => {
+          const [X, Y, Z] = pos(x, z);
+          box.push([X, Y + 2.7 * M2, Z, 4.2 * wpm, 0.12 * M2, 3.8 * wpm, '#f6f4ee', 0.75 + k * 0.1]);
+          box.push([X, Y + 1.35 * M2, Z, 0.14 * wpm, 2.7 * M2, 0.14 * wpm, '#d9d5ca', 0]);
+          [[1.1, 0.8], [-1.1, -0.8]].forEach(([a, b]) => box.push([X + a * wpm, Y + 0.45 * M2, Z + b * wpm, 0.9 * wpm, 0.8 * M2, 0.9 * wpm, '#8a5f42', 0.5]));
+        });
+        [[61, 53, '#f4f1e8'], [58.5, 56.5, '#f4f1e8'], [27, 82, '#2f6fc0'], [21, 88, '#3a9a78']].forEach(([x, z, h]) => {
+          const [X, Y, Z] = pos(x, z);
+          box.push([X, Y + 2.8 * M2, Z, 4.4 * wpm, 0.14 * M2, 3 * wpm, h, 0.75]);
+          [-1.9, 1.9].forEach(a => box.push([X + a * 0.7 * wpm, Y + 1.4 * M2, Z - a * 0.7 * wpm, 0.14 * wpm, 2.8 * M2, 0.14 * wpm, '#cfcac0', 0]));
+        });
+        const I = (ge, mt, list, fn) => {
+          const m = new THREE.InstancedMesh(ge, mt, list.length),
+            o = new THREE.Object3D(),
+            c = new THREE.Color();
+          list.forEach((q, k) => {
+            o.rotation.set(0, 0, 0);
+            fn(o, q, c);
+            o.updateMatrix();
+            m.setMatrixAt(k, o.matrix);
+            m.setColorAt(k, c);
+          });
+          m.castShadow = m.receiveShadow = true;
+          m.frustumCulled = false;
+          g.add(m);
+        };
+        const w = () => new THREE.MeshLambertMaterial({
+          color: '#ffffff'
+        });
+        I(new THREE.BoxGeometry(1, 1, 1), w(), box, (o, q, c) => {
+          o.position.set(q[0], q[1], q[2]);
+          o.rotation.y = q[7];
+          o.scale.set(q[3], q[4], q[5]);
+          c.set(q[6]);
+        });
+        I(new THREE.LatheGeometry([[0, 0], [0.13, 0], [0.17, 0.8], [0.23, 1.3], [0.08, 1.42], [0.13, 1.55], [0.1, 1.72], [0, 1.76]].map(q => new THREE.Vector2(q[0], q[1])), 7), w(), ppl, (o, q, c) => {
+          o.position.set(q[0], q[1], q[2]);
+          o.scale.set(1.25 * wpm, 0.72 * M2, 1.25 * wpm);
+          c.set(q[3]);
+        });
+        // scafo: mezza ellisse affusolata, chiglia in alto se e rovesciato
+        const hg = new THREE.SphereGeometry(0.5, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2),
+          hp = hg.attributes.position;
+        for (let k = 0; k < hp.count; k++) {
+          const x = hp.getX(k),
+            t = 1 - Math.pow(Math.abs(x) * 2, 3) * 0.45;
+          hp.setZ(k, hp.getZ(k) * t);
+        }
+        hg.computeVertexNormals();
+        I(hg, new THREE.MeshLambertMaterial({
+          color: '#ffffff',
+          side: THREE.DoubleSide
+        }), hull, (o, q, c) => {
+          o.position.set(q[0], q[1] + (q[4] ? 0.12 : 0.95) * M2, q[2]);
+          o.rotation.set(q[4] ? 0 : Math.PI, q[3], 0);
+          o.scale.set(q[6] * wpm, 1.5 * M2, 2.15 * wpm);
+          c.set(q[5]);
+        });
+        const bench = hull.filter(q => !q[4]);
+        I(new THREE.BoxGeometry(1, 1, 1), w(), bench.concat(bench.map(q => [q[0] + Math.cos(q[3]) * 1.1 * wpm, q[1], q[2] - Math.sin(q[3]) * 1.1 * wpm, ...q.slice(3)])), (o, q, c) => {
+          o.position.set(q[0], q[1] + 0.72 * M2, q[2]);
+          o.rotation.y = q[3];
+          o.scale.set(0.5 * wpm, 0.1 * M2, 1.5 * wpm);
+          c.set('#a97b50');
+        });
+        I(new THREE.ConeGeometry(1, 0.42, 8), w(), umb, (o, q, c) => {
+          o.position.set(q[0], q[1] + 2.0 * M2, q[2]);
+          o.scale.set(q[4] * wpm, 1.3 * M2, q[4] * wpm);
+          c.set(q[3]);
+        });
+        I(new THREE.CylinderGeometry(0.05, 0.05, 1, 5), w(), umb, (o, q, c) => {
+          o.position.set(q[0], q[1] + M2, q[2]);
+          o.scale.set(wpm, 2 * M2, wpm);
+          c.set('#e8e4da');
+        });
+        return g;
+      },
+      trees(bad) {
+        const R = rng(77),
+          o = [];
+        for (let k = 0; k < 90; k++) {
+          const x = 152 + R() * 68,
+            z = 30 + R() * 52,
+            q = near(x, z);
+          if (q.d < 7) continue;
+          o.push([x, z]);
+        }
+        for (let k = 0; k < 40; k++) o.push([-62 + R() * 90, 38 + R() * 40]);
+        for (let k = 0; k < 14; k++) o.push([118 + R() * 30, 20 + R() * 40]);
+        return o.map(([x, z]) => [wx(x), wz(z), at(wx(x), wz(z)), (0.22 + R() * 0.3) * cs]).filter(q => !bad(q[0], q[1]));
+      }
+    };
+    return api;
+  }
   // Costruzione a tappe: tra una tappa e l'altra la pagina respira (niente blocco lungo su telefono).
   function* buildReal(id, G) {
     let occ = null,
@@ -3624,6 +4132,14 @@ window.SOTO_EURO = {
         }
       }
     }
+    const PLS = EL !== G.e && RD && PLACES[id] ? placeScene(PLACES[id], {
+      ox,
+      oz,
+      cs,
+      wpm,
+      wy: PLACES[id].sea * wpm * TEX - WD
+    }) : null;
+    if (PLS) for (let j = PLS.P.j0; j <= PLS.P.j1; j++) for (let i = PLS.P.i0; i <= PLS.P.i1; i++) if (G.t[j * NX + i] === 'w') EL[j * NX + i] = PLS.P.sea;
     const gy = FP ? k => EL[k] * wpm * TEX : k => Math.round(G.e[k] * wpm * TEX / STEP) * STEP;
     const pkA = new Uint8Array(NX * NZ),
       walls = [];
@@ -3869,7 +4385,8 @@ window.SOTO_EURO = {
             if (g0) g0.push(b);else nb.set(a, [b]);
           },
           L0 = (i, j) => i >= 0 && j >= 0 && i < NX && j < NZ && !isW(j * NX + i),
-          W0 = (i, j) => i >= 0 && j >= 0 && i < NX && j < NZ && isW(j * NX + i);
+          W0 = (i, j) => i >= 0 && j >= 0 && i < NX && j < NZ && isW(j * NX + i),
+          pc = (i, j) => PLS && PLS.inC(i, j);
         for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
           if (!L0(i, j)) continue;
           const k = j * NX + i,
@@ -3877,10 +4394,10 @@ window.SOTO_EURO = {
           for (const [a, b, p0, p1] of [[-1, 0, c0, c0 + CW], [1, 0, c0 + CW + 1, c0 + 1], [0, -1, c0 + 1, c0], [0, 1, c0 + CW, c0 + CW + 1]]) if (W0(i + a, j + b)) {
             lk(p0, p1);
             lk(p1, p0);
-            shore.push([p0, p1, k]);
+            if (!pc(i, j)) shore.push([p0, p1, k]);
           }
         }
-        const mv = [...nb].filter(([, l]) => l.length === 2),
+        const mv = [...nb].filter(([c, l]) => l.length === 2 && !(PLS && c % CW >= PLS.P.i0 && c % CW <= PLS.P.i1 + 1 && (c / CW | 0) >= PLS.P.j0 && (c / CW | 0) <= PLS.P.j1 + 1)),
           lim = new Map();
         mv.forEach(([c]) => {
           const i = c % CW,
@@ -3989,6 +4506,10 @@ window.SOTO_EURO = {
         const tc = RD && (ct[k] === 'r' || ct[k] === 'R') ? 'o' : RD && G.rl && ct[k] === 't' ? 'o' : ct[k];
         tcol(col, tc, pkA[k]);
         if (HQ && urb[k] && 'qobrRtx'.indexOf(ct[k]) >= 0) col.lerp(URBC, 0.72);
+        if (PLS && PLS.inC(i, j)) {
+          wat.push([ox + (i + 0.5) * cs, oz + (j + 0.5) * cs, PLS.P.sea * wpm * TEX - WD, 2, 0]);
+          continue;
+        }
         if (G.t[k] !== 'b') {
           const nb = (i > 0 && G.t[k - 1] === 'b') + (i < NX - 1 && G.t[k + 1] === 'b') + (j > 0 && G.t[k - NX] === 'b') + (j < NZ - 1 && G.t[k + NX] === 'b');
           if (nb) col.multiplyScalar(1 - 0.065 * nb);
@@ -4145,6 +4666,34 @@ window.SOTO_EURO = {
           TC[k * 4 + 2] = q.b * 255;
         }
       }
+      if (PLS) {
+        // quote della mappa lungo il bordo della scena su misura: le due superfici combaciano
+        const cAt = (X, Z) => {
+          const u = (X - ox) / cs,
+            v = (Z - oz) / cs,
+            i = Math.min(NX - 1, Math.floor(u + 1e-4)),
+            j = Math.min(NZ - 1, Math.floor(v + 1e-4)),
+            a = Math.max(0, u - i),
+            b = Math.max(0, v - j),
+            o1 = j * CW + i;
+          const e = [cor[o1], cor[o1 + 1], cor[o1 + CW], cor[o1 + CW + 1]],
+            w = [(1 - a) * (1 - b), a * (1 - b), (1 - a) * b, a * b];
+          let s1 = 0,
+            s2 = 0;
+          for (let k = 0; k < 4; k++) if (e[k] > 0) {
+            s1 += e[k] * w[k];
+            s2 += w[k];
+          }
+          return s2 > 0.02 ? s1 / s2 : null;
+        };
+        PLS.meshes = PLS.build(cAt, {
+          ground: shadeW(new THREE.MeshLambertMaterial({
+            vertexColors: true,
+            side: THREE.DoubleSide
+          }), 'ground', 1 / cs)
+        }, quayQ);
+        for (let j = PLS.P.j0; j <= PLS.P.j1; j++) for (let i = PLS.P.i0; i <= PLS.P.i1; i++) top[j * NX + i] = PLS.h(ox + (i + 0.5) * cs, oz + (j + 0.5) * cs);
+      }
       if (HQ && shore.length) {
         const nrm = new Map(),
           PX = c => ox + c % CW * cs + cdx[c],
@@ -4254,7 +4803,9 @@ window.SOTO_EURO = {
       HPAL[0] = mix(HPAL[0], p.face, 0.55);
       if (id === 'genova') HPAL[1] = ['#868d99', '#9298a3', '#7b8290', '#a39a90', '#b8714f', '#a9644a', '#8c93a0'];else HPAL[1] = mix(HPAL[1], p.roof, 0.45);
     }
-    const fpMesh = function* () {
+    const fpMesh = function* (r) {
+      const rCity = r;
+      let gst = null;
       const D = G.fp,
         sxm = NX * cs / G.fpW,
         szm = NZ * cs / G.fpH,
@@ -4402,7 +4953,7 @@ window.SOTO_EURO = {
         if (r() < 0.6) FD(x, y + h + 0.42 * hU, z, w * 0.4, 0.5 * hU, w * 0.4, '#9c5f47');
       };
       // Tetti PC: gronda sporgente, falde con colmo vero sulle piante a quattro lati, padiglione profondo sulle altre.
-      const hqRoof = (rings, yR, sd, ar, hm, rows, bh, sdW, wk, faceC) => {
+      const hqRoof = (rings, yR, sd, ar, hm, rows, bh, sdW, wk, faceC, rfC) => {
         const e = 0.6 * wpm,
           SL = 0.8,
           fasc = (E, y) => {
@@ -4421,7 +4972,7 @@ window.SOTO_EURO = {
         const S = rings.map(R => slim(R, 1.1 * wpm)),
           O = S[0],
           roofC = new THREE.Color();
-        jit(roofC.copy(cc(RF[r() * RF.length | 0])), (r() - 0.5) * 0.07);
+        jit(roofC.copy(cc(rfC || RF[r() * RF.length | 0])), (r() - 0.5) * (rfC ? 0.04 : 0.07));
         const yE = yR - 0.1 * hU,
           dark = () => col.set('#75665b');
         if (rings.length === 1 && O.length === 4) {
@@ -4570,7 +5121,19 @@ window.SOTO_EURO = {
           yield 0;
           tS = performance.now();
         } // pausa breve: la pagina non si blocca
-        const hm = D[q],
+        const own = gst && gst.on;
+        if (own) {
+          q = gst.q;
+          nv = gst.nv;
+          ni = gst.ni;
+          gst.L.forEach(([l, n]) => {
+            l.length = n;
+          });
+          gst.on = 0;
+          r = gst.r;
+        } else r = rCity;
+        const q0 = q,
+          hm = D[q],
           nr = D[q + 1];
         q += 2;
         const rings = [];
@@ -4613,20 +5176,50 @@ window.SOTO_EURO = {
           if (y < g0) g0 = y;
           if (y > g1) g1 = y;
         });
+        const inP = own;
+        if (PLS && !own && PLS.has(cx, cz)) gst = {
+          on: 1,
+          q: q0,
+          nv,
+          ni,
+          r: rng(q0 + 5),
+          L: [fdet, facQ, dbox, smokeAt].map(l => [l, l.length])
+        };
+        if (inP) {
+          PLS.fps.push(O);
+          g0 = 1e9;
+          g1 = -1e9;
+          wet = 0;
+          O.concat([[cx, cz]]).forEach(pt => {
+            const y = Math.max(PLS.h(pt[0], pt[1]), PLS.P.sea * wpm * TEX - WD);
+            g0 = Math.min(g0, y);
+            g1 = Math.max(g1, y);
+          });
+          g1 = g0 + (g1 - g0) * 0.6;
+        }
         if (wet) {
           g0 = Math.max(g0, 0);
           g1 = Math.max(g1, 0.02);
         }
-        const rows = Math.max(1, Math.round(hm / 3.5)),
-          bh = Math.max(0.02, hm * hU),
+        const pit = inP ? 3.5 * wpm : pitch,
+          rows = Math.max(1, Math.round(hm / (inP ? 3 : 3.5))),
+          bh = Math.max(0.02, hm * hU * (inP ? 0.84 : 1)),
           yB = g0 - 0.015,
           yR = g1 + bh,
-          sd = (Math.floor(r() * 256) + 0.5) / 256,
+          sd = (() => {
+            let n = Math.floor(r() * 256);
+            if (inP) for (let q = 0; q < 256; q++, n = (n + 37) % 256) {
+              const b = (n + 0.5) / 256;
+              if (b * 19 % 1 < 0.35 && (b * 3 + 0.2) % 1 > 0.34 && b * 7.31 % 1 > 0.62) break;
+            }
+            return (n + 0.5) / 256;
+          })(),
           tall = hm >= 40; // seme a scatti: il materiale lo arrotonda e resta identico su tutta la facciata
         const fk = r() < 0.3 ? r() : hash(id + ':' + (cx / (cs * 2.4) | 0) + ':' + (cz / (cs * 2.4) | 0));
         const tn = tints.find(q => cx > q[0] && cx < q[2] && cz > q[1] && cz < q[3]),
           FACE = tn ? tn[4] : HPAL ? HPAL[0] : p.face;
-        jit(col.copy(cc(tall ? tallC : FACE[fk * FACE.length | 0])), (r() - 0.5) * 0.07);
+        const oP = inP ? PLS.own(cx, cz) : null;
+        if (inP) col.copy(cc(oP ? oP[2] : PLS.P.face[hash('b' + Math.round(PLS.lx(cx)) + ':' + Math.round(PLS.lz(cz))) * PLS.P.face.length | 0]));else jit(col.copy(cc(tall ? tallC : FACE[fk * FACE.length | 0])), (r() - 0.5) * 0.07);
         const vB = (yB - g1) / bh * rows;
         // Stile di facciata: 0 palazzo tradizionale, 1 condominio moderno con balconi, 2 vetrata continua (torri), 3 capannone.
         const ar0 = Math.abs(sA(O)) / (wpm * wpm),
@@ -4661,7 +5254,7 @@ window.SOTO_EURO = {
               Bp = R[(a + 1) % R.length],
               len = hyp(Bp[0] - A[0], Bp[1] - A[1]);
             if (len < 1e-5) continue;
-            const nw = Math.max(1, Math.round(len / pitch)),
+            const nw = Math.max(1, Math.round(len / pit)),
               u0 = (a + rn * 7) * 16;
             const v0 = V(A[0], yB, A[1], u0, vB, sdW, wk),
               v1 = V(Bp[0], yB, Bp[1], u0 + nw, vB, sdW, wk),
@@ -4691,8 +5284,8 @@ window.SOTO_EURO = {
         let tp = yR,
           hT = 0;
         const faceC = HQ ? new THREE.Color(Cc[wv0 * 3] / 255, Cc[wv0 * 3 + 1] / 255, Cc[wv0 * 3 + 2] / 255) : null;
-        if (HQ && !tall && hm < 34 && sty !== 3 && (sty === 0 || s2 < 0.12) && ar > 14 * wpm * wpm && ar < 9000 * wpm * wpm && sd * 3.7 % 1 > (id === 'genova' ? 0.28 : 0.1)) hT = hqRoof(rings, yR, sd, ar, hm, rows, bh, sdW, wk, faceC);
-        if (HQ && sty < 2 && hm < 45) facQ.push([O, g1, yR, bh, rows, sd, sty, hT > 0, faceC]);
+        if (HQ && !tall && hm < 34 && sty !== 3 && (sty === 0 || s2 < 0.12) && ar > 14 * wpm * wpm && ar < 9000 * wpm * wpm && (inP || sd * 3.7 % 1 > (id === 'genova' ? 0.28 : 0.1))) hT = hqRoof(rings, yR, sd, ar, hm, rows, bh, sdW, wk, faceC, inP ? oP ? oP[3] : PLS.P.roof[(sd * 977 | 0) % PLS.P.roof.length] : null);
+        if (HQ && sty < 2 && hm < 45) facQ.push([O, g1, yR, bh, rows, sd, sty, hT > 0, faceC, inP ? 3.5 * wpm : 0]);
         if (hT) {
           tp = hT;
           if (r() < 0.03) smokeAt.push([cx, cz, tp]);
@@ -5059,7 +5652,7 @@ window.SOTO_EURO = {
       mark('anteprima');
       yield pvC;
     }
-    const fpM = FP ? yield* fpMesh() : null;
+    const fpM = FP ? yield* fpMesh(r) : null;
     mark('edifici');
     yield 3;
     if (pv) {
@@ -5092,7 +5685,7 @@ window.SOTO_EURO = {
         szm = NZ * cs / G.fpH,
         CW = NX + 1,
         step = cs * 0.5;
-      const cellT = (x, z) => G.t[Math.max(0, Math.min(NZ - 1, Math.floor((z - oz) / cs))) * NX + Math.max(0, Math.min(NX - 1, Math.floor((x - ox) / cs)))];
+      const cellT = (x, z) => PLS && PLS.has(x, z) ? PLS.dry(x, z) ? 'q' : 'w' : G.t[Math.max(0, Math.min(NZ - 1, Math.floor((z - oz) / cs))) * NX + Math.max(0, Math.min(NX - 1, Math.floor((x - ox) / cs)))];
       // PC: sopra l'acqua vale la quota della riva piu vicina, cosi le strade lungo i fiumi non sprofondano
       let LH = null;
       if (HQ) {
@@ -5133,6 +5726,7 @@ window.SOTO_EURO = {
       }
       const watY = (x, z) => gy(Math.max(0, Math.min(NZ - 1, Math.floor((z - oz) / cs))) * NX + Math.max(0, Math.min(NX - 1, Math.floor((x - ox) / cs)))) - WD;
       const hAt = (x, z) => {
+        if (PLS && PLS.has(x, z)) return Math.max(PLS.h(x, z), PLS.P.sea * wpm * TEX - WD);
         const fi = (x - ox) / cs,
           fj = (z - oz) / cs,
           i = Math.max(0, Math.min(NX - 1, Math.floor(fi))),
@@ -5324,7 +5918,7 @@ window.SOTO_EURO = {
           let cur = [];
           for (const q of L[1]) {
             const c = cellT(q[0], q[1]);
-            if (c === 'w' || c === 'x') {
+            if (c === 'w' || c === 'x' || PLS && PLS.has(q[0], q[1])) {
               if (cur.length > 3) out.push(cur);
               cur = [];
             } else cur.push(q);
@@ -6437,7 +7031,7 @@ ${HQ ? `        bool l2 = vR.z > 10.5 && vR.z < 17.0; float tyV = vR.z > 19.5 ? 
       const hU = wpm * 2,
         pitch = 5 * wpm,
         FDt = (x, y, z, sx, sy, sz, c, ry, rx) => fdet.push([x, y, z, sx, sy, sz, c, ry || 0, rx || 0]);
-      const facade = (O, g1, yR, bh, rows, bz, sty, pitchedR, fc) => {
+      const facade = (O, g1, yR, bh, rows, bz, sty, pitchedR, fc, pit) => {
         const fh = bh / rows,
           fr = v => v - Math.floor(v),
           hasB = fr(bz * 19) > 0.35,
@@ -6466,7 +7060,7 @@ ${HQ ? `        bool l2 = vR.z > 10.5 && vR.z < 17.0; float tyV = vR.z > 19.5 ? 
           const nx = -dz / len,
             nz = dx / len,
             ry = Math.atan2(-dz, dx),
-            nw = Math.max(1, Math.round(len / pitch)),
+            nw = Math.max(1, Math.round(len / (pit || pitch))),
             bw = len / nw,
             u0 = a * 16,
             at = (t, out) => [A[0] + dx * t / len + nx * out, A[1] + dz * t / len + nz * out];
@@ -6768,6 +7362,18 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
       }
     }
     if (deckG) g.add(deckG);
+    if (PLS) {
+      PLS.meshes.forEach(m => g.add(m));
+      g.add(PLS.props());
+      PLS.trees((x, z) => rdAt && rdAt(x, z) < 4 || PLS.fps.some(R => {
+        let ins = false;
+        for (let a = 0, b = R.length - 1; a < R.length; b = a++) {
+          if (R[a][1] > z !== R[b][1] > z && x < (R[b][0] - R[a][0]) * (z - R[a][1]) / (R[b][1] - R[a][1]) + R[a][0]) ins = !ins;
+          if (Math.hypot(x - (R[a][0] + R[b][0]) / 2, z - (R[a][1] + R[b][1]) / 2) < 3.6 * wpm || Math.hypot(x - R[a][0], z - R[a][1]) < 3.6 * wpm) return true;
+        }
+        return ins;
+      })).forEach(q => av.push(q));
+    }
     const brx = [],
       arches = [];
     (HQ && RD ? [] : bridges).forEach(([x, z, yb, i, j]) => {
@@ -7392,6 +7998,7 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
         lo = G.b[1] + (i + 0.5) / NX * (G.b[3] - G.b[1]);
       return la > PORT[0] && la < PORT[2] && lo > PORT[1] && lo < PORT[3];
     };
+    const n0 = PLS && [props, dbox, umb].map(l => [l, l.length]);
     let moored = 0;
     const reeds = [],
       barges = [],
@@ -7544,10 +8151,19 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
         dbox.push([x, y + cs * 0.2, z, cs * 0.05, cs * 0.4, cs * 0.05, '#d9d4c8']);
         dbox.push([x, y + cs * 0.13, z, cs * 0.3, cs * 0.04, cs * 0.3, '#6b4a35']);
       } else if (c === 's' && r() < 0.22) {
-        umb.push([x, y, z, CONT[r() * 5 | 0]]);
-        dbox.push([x, y + cs * 0.2, z, cs * 0.05, cs * 0.4, cs * 0.05, '#d9d4c8']);
+        const uc = CONT[r() * 5 | 0];
+        if (!(PLS && PLS.inC(i, j))) {
+          umb.push([x, y, z, uc]);
+          dbox.push([x, y + cs * 0.2, z, cs * 0.05, cs * 0.4, cs * 0.05, '#d9d4c8']);
+        }
       }
     }
+    if (PLS) n0.forEach(([l, n]) => {
+      const t = l.splice(n);
+      t.forEach(q => {
+        if (!PLS.has(q[0], q[2])) l.push(q);
+      });
+    }); // la scena su misura ha gia i suoi oggetti
     cranes.forEach((q, n) => {
       const [a, b] = q.w,
         u = cs,
@@ -7612,7 +8228,7 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
         let st = -1;
         for (let a = 0; a <= A; a++) {
           const k = ax ? a * NX + f : f * NX + a,
-            on = a < A && ct[k] === 'w' && wdp[k] >= 2;
+            on = a < A && ct[k] === 'w' && wdp[k] >= 2 && !(PLS && PLS.inC(k % NX, k / NX | 0));
           if (on && st < 0) st = a;
           if (!on && st >= 0) {
             if (a - st >= 14) wruns.push({
