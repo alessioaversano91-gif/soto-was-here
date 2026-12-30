@@ -299,8 +299,8 @@ window.SOTO_EURO = {
     };
     return m;
   }
-  function shadeFp(m, shut) {
-    m.customProgramCacheKey = () => 'soto-fp2';
+  function shadeFp(m, shut, hq) {
+    m.customProgramCacheKey = () => hq ? 'soto-fp3' : 'soto-fp2';
     m.extensions = {
       derivatives: true
     };
@@ -450,6 +450,24 @@ window.SOTO_EURO = {
           totalEmissiveRadiance += vec3(1.0, 0.8, 0.5) * inW * nl * uWin * 1.3;
         }
       }`);
+      if (hq) {
+        const R = (a, b) => {
+          if (sh.fragmentShader.indexOf(a) < 0) console.error('facciata PC: innesto mancante', a.slice(0, 60));
+          sh.fragmentShader = sh.fragmentShader.split(a).join(b);
+        };
+        R('balc = fl * step(0.74, h2) * step(0.3, fract(bz * 19.0));', 'float bm = floor(fract(bz * 23.0) * 3.0); balc = fl * step(0.35, fract(bz * 19.0)) * (bm < 0.5 ? step(mod(sid.x + 1.0, 3.0), 0.5) : bm < 1.5 ? step(mod(sid.x, 2.0), 0.5) : step(sg.y, 2.0));');
+        R('float bc = step(0.45, sH(vec2(floor(sid.x * 0.5), bz * 57.0))) * fl * body;', 'float bc = step(mod(floor(sid.x * 0.5) + floor(bz * 57.0), 2.0), 0.5) * fl * body;');
+        // coppi: canali verticali e corsi fitti, luce radente
+        R('ru.y * 5.0', 'ru.y * 14.0');
+        R('ru.y * 2.5', 'ru.y * 7.0');
+        R('ru.x / 0.9', 'ru.x / 0.45');
+        R('0.2 * smoothstep(0.6, 1.0, tr) + 0.09 * step(0.88, tc)', '0.26 * smoothstep(0.55, 1.0, tr) + 0.3 * smoothstep(0.18, 0.5, abs(tc - 0.5))');
+        // guaina e terrazze: niente quadrettoni da 4 metri
+        R('0.1 * uWin * min(1.0, step(0.9, fract(rp.x / 4.0)) + step(0.9, fract(rp.y / 4.0)))', '0.07 * uWin * step(0.94, fract(rp.x / 1.1)) + 0.07 * uWin * smoothstep(0.55, 0.75, sNz(rp * 0.12 + bz * 31.0))');
+        R('diffuseColor.rgb *= 0.9 + 0.2 * sNz(rp * 0.7 + bz * 50.0) * uWin;', 'diffuseColor.rgb *= 0.95 + 0.08 * sNz(rp * 0.7 + bz * 50.0) * uWin + 0.05 * sNz(rp * 3.0) * uWin;');
+        R('vec2 tf = fract(rp / 1.5);', 'vec2 tf = fract(rp / 0.6);');
+        R('0.14 * uWin * min(1.0, step(0.88, tf.x) + step(0.88, tf.y))', '0.1 * uWin * uFine * min(1.0, step(0.9, tf.x) + step(0.9, tf.y))');
+      }
     };
     return m;
   }
@@ -3565,6 +3583,9 @@ window.SOTO_EURO = {
     const gy = FP ? k => G.e[k] * wpm * TEX : k => Math.round(G.e[k] * wpm * TEX / STEP) * STEP;
     const pkA = new Uint8Array(NX * NZ),
       walls = [];
+    const fdet = [],
+      rails = [],
+      facQ = [];
     const seaCells = [],
       isB = new Uint8Array(NX * NZ),
       xtr = [],
@@ -3576,6 +3597,7 @@ window.SOTO_EURO = {
       umb = [],
       av = [];
     const coarse = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+    const HQ = !coarse && FP; // PC: resa piena
     const wdp = new Uint8Array(NX * NZ).fill(9);
     for (let k = 0; k < NX * NZ; k++) if (G.t[k] !== 'w' && G.t[k] !== 'x') wdp[k] = 0;
     for (let pass = 1; pass < 6; pass++) for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
@@ -3757,6 +3779,7 @@ window.SOTO_EURO = {
       t.needsUpdate = true;
       return t;
     };
+    const URBC = new THREE.Color('#928c86');
     const landMesh = () => {
       const TC = new Uint8Array(NX * NZ * 4),
         kn = new Uint8Array(NX * NZ),
@@ -3850,6 +3873,7 @@ window.SOTO_EURO = {
           d = cor[j * CW + i + 1];
         const tc = RD && (ct[k] === 'r' || ct[k] === 'R') ? 'o' : RD && G.rl && ct[k] === 't' ? 'o' : ct[k];
         tcol(col, tc, pkA[k]);
+        if (HQ && urb[k] && 'qobrRtx'.indexOf(ct[k]) >= 0) col.lerp(URBC, 0.72);
         if (G.t[k] !== 'b') {
           const nb = (i > 0 && G.t[k - 1] === 'b') + (i < NX - 1 && G.t[k + 1] === 'b') + (j > 0 && G.t[k - NX] === 'b') + (j < NZ - 1 && G.t[k + NX] === 'b');
           if (nb) col.multiplyScalar(1 - 0.065 * nb);
@@ -4024,6 +4048,12 @@ window.SOTO_EURO = {
       return m;
     };
     // Edifici con il contorno reale: un'unica mesh estrusa, con cortili, tetti a falde sulle piante semplici e tetti piani sulle altre.
+    const HPAL = HQ && {
+      genova: [['#e8cf9f', '#e2b893', '#dba891', '#f0e6d0', '#d8b586', '#cb9a7d', '#ead9bb', '#e3c4b2'], ['#747880', '#7f838b', '#696d76', '#8a8680', '#8f7466']],
+      lione: [['#e3c7a0', '#dcb39c', '#eadbbd', '#d2a886', '#e6d2ae', '#d8c6b1', '#c9a894', '#efe4cf'], ['#a86c53', '#b57d62', '#9b624c', '#b98a6f', '#8f695a']],
+      mantova: [['#dbae82', '#e3c297', '#cf987a', '#ead8b5', '#d9b899', '#c9a58a', '#e8ddc7'], ['#a56a52', '#b0785f', '#965f48', '#b5866b']],
+      marsiglia: [['#efe6d5', '#e6d5b6', '#ead3ae', '#dcc4a8', '#f3ede1', '#d8c9b4', '#e3bd9b'], ['#b88368', '#c0927a', '#a8735b', '#c79f85', '#b48d77']]
+    }[id];
     const fpMesh = function* () {
       const D = G.fp,
         sxm = NX * cs / G.fpW,
@@ -4040,10 +4070,11 @@ window.SOTO_EURO = {
           q += 1 + D[q] * 2;
         }
       }
-      const P = new Float32Array(PT * 30),
-        Cc = new Uint8Array(PT * 30),
-        AW = new Float32Array(PT * 40),
-        IX = new Uint32Array(PT * 21);
+      const cap4 = HQ ? 20 : 10,
+        P = new Float32Array(PT * 3 * cap4),
+        Cc = new Uint8Array(PT * 3 * cap4),
+        AW = new Float32Array(PT * 4 * cap4),
+        IX = new Uint32Array(PT * (HQ ? 45 : 21));
       let nv = 0,
         ni = 0;
       const V = (x, y, z, u, w2, sd, kind) => {
@@ -4074,7 +4105,7 @@ window.SOTO_EURO = {
         }
         return ins;
       };
-      const RF = p.roofFp || p.roof,
+      const RF = HPAL ? HPAL[1] : p.roofFp || p.roof,
         tallC = p.tall || '#e4dfd6',
         smokeAt = [];
       const tints = (TINT[id] || []).map(([s0, w0, n0, e0, pal]) => {
@@ -4161,6 +4192,174 @@ window.SOTO_EURO = {
         return o.length >= 4 ? o : R;
       };
       const chP = coarse ? 0.12 : 0.3;
+      const FD = (x, y, z, sx, sy, sz, c, ry, rx) => fdet.push([x, y, z, sx, sy, sz, c, ry || 0, rx || 0]);
+      const chim = (x, z, y) => {
+        const w = (0.7 + r() * 0.5) * wpm,
+          h = (1.1 + r() * 0.9) * hU,
+          c = ['#a5745c', '#b9a48f', '#8d6450'][r() * 3 | 0];
+        FD(x, y + h / 2 - 0.4 * hU, z, w, h + 0.8 * hU, w * 0.8, c);
+        FD(x, y + h + 0.1 * hU, z, w * 1.3, 0.16 * hU, w * 1.1, '#6f5a4e');
+        if (r() < 0.6) FD(x, y + h + 0.42 * hU, z, w * 0.4, 0.5 * hU, w * 0.4, '#9c5f47');
+      };
+      // Tetti PC: gronda sporgente, falde con colmo vero sulle piante a quattro lati, padiglione profondo sulle altre.
+      const hqRoof = (rings, yR, sd, ar, hm, rows, bh, sdW, wk, faceC) => {
+        const e = 0.6 * wpm,
+          SL = 0.8,
+          fasc = (E, y) => {
+            for (let a = 0; a < E.length; a++) {
+              const A = E[a],
+                Bp = E[(a + 1) % E.length],
+                h = 0.32 * hU,
+                v0 = V(A[0], y - h, A[1], 0, 0, sd, 1),
+                v1 = V(Bp[0], y - h, Bp[1], 0, 0, sd, 1),
+                v2 = V(Bp[0], y, Bp[1], 0, 0, sd, 1),
+                v3 = V(A[0], y, A[1], 0, 0, sd, 1);
+              tri(v0, v1, v2);
+              tri(v0, v2, v3);
+            }
+          };
+        const S = rings.map(R => slim(R, 1.1 * wpm)),
+          O = S[0],
+          roofC = new THREE.Color();
+        jit(roofC.copy(cc(RF[r() * RF.length | 0])), (r() - 0.5) * 0.07);
+        const yE = yR - 0.1 * hU,
+          dark = () => col.set('#75665b');
+        if (rings.length === 1 && O.length === 4) {
+          const L = O.map((A, a) => hyp(O[(a + 1) % 4][0] - A[0], O[(a + 1) % 4][1] - A[1])),
+            a0 = L[0] + L[2] < L[1] + L[3] ? 0 : 1,
+            W = (L[a0] + L[(a0 + 2) % 4]) / 2,
+            Ln = (L[(a0 + 1) % 4] + L[(a0 + 3) % 4]) / 2,
+            q = [0, 1, 2, 3].map(k => O[(a0 + k) % 4]);
+          let cvx = true,
+            sg = 0;
+          for (let a = 0; a < 4; a++) {
+            const A = q[a],
+              Bp = q[(a + 1) % 4],
+              C2 = q[(a + 2) % 4],
+              cr = (Bp[0] - A[0]) * (C2[1] - Bp[1]) - (Bp[1] - A[1]) * (C2[0] - Bp[0]);
+            if (sg && Math.sign(cr) !== sg) cvx = false;
+            sg = Math.sign(cr);
+          }
+          if (cvx && W < 26 * wpm && W > 3 * wpm) {
+            const m0 = [(q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2],
+              m2 = [(q[2][0] + q[3][0]) / 2, (q[2][1] + q[3][1]) / 2],
+              hip = r() < (id === 'genova' ? 0.75 : 0.4),
+              rh = Math.min(5.5 * hU, W * 0.5 * SL),
+              dl = hyp(m2[0] - m0[0], m2[1] - m0[1]) || 1,
+              ux = (m2[0] - m0[0]) / dl,
+              uz = (m2[1] - m0[1]) / dl,
+              mv = hip ? Math.min(W * 0.5, dl * 0.44) : -e * 0.6;
+            const r0 = [m0[0] + ux * mv, m0[1] + uz * mv],
+              r2 = [m2[0] - ux * mv, m2[1] - uz * mv],
+              E = inset(q, -e),
+              yT = yR + rh;
+            if (!hip) for (const [k, s] of [[0, 1], [1, 1], [2, -1], [3, -1]]) {
+              const w = e * 0.4;
+              E[k][0] += ux * w * s;
+              E[k][1] += uz * w * s;
+            }
+            dark();
+            fasc(E, yE);
+            col.copy(roofC);
+            const Lw = hyp(E[2][0] - E[1][0], E[2][1] - E[1][1]) / wpm,
+              Lr = hyp(r2[0] - r0[0], r2[1] - r0[1]) / wpm,
+              of = (Lw - Lr) / 2;
+            const slope = (A, Bp, T1, T0) => {
+              const v0 = V(A[0], yE, A[1], 0, 0, sd, 2),
+                v1 = V(Bp[0], yE, Bp[1], Lw, 0, sd, 2),
+                v2 = V(T1[0], yT, T1[1], Lw - of, 1, sd, 2),
+                v3 = V(T0[0], yT, T0[1], of, 1, sd, 2);
+              tri(v0, v1, v2);
+              tri(v0, v2, v3);
+            };
+            slope(E[1], E[2], r2, r0);
+            slope(E[3], E[0], r0, r2);
+            for (const [A, Bp, T1, Q0, Q1, mm] of [[E[0], E[1], r0, q[0], q[1], m0], [E[2], E[3], r2, q[2], q[3], m2]]) {
+              if (hip) {
+                const w = hyp(Bp[0] - A[0], Bp[1] - A[1]) / wpm,
+                  v0 = V(A[0], yE, A[1], 0, 0, sd, 2),
+                  v1 = V(Bp[0], yE, Bp[1], w, 0, sd, 2),
+                  v2 = V(T1[0], yT, T1[1], w / 2, 1, sd, 2);
+                tri(v0, v1, v2);
+              } else {
+                col.copy(faceC);
+                const v0 = V(Q0[0], yR - 0.02 * hU, Q0[1], 0, rows + 0.4, sdW, wk),
+                  v1 = V(Q1[0], yR - 0.02 * hU, Q1[1], 1, rows + 0.4, sdW, wk),
+                  v2 = V(mm[0], yT - 0.12 * hU, mm[1], 0.5, rows + 0.4 + rh / bh * rows, sdW, wk);
+                tri(v0, v1, v2);
+                col.copy(roofC);
+              }
+            }
+            if (hm < 40) {
+              const n = ar > 90 * wpm * wpm ? 1 + (r() * 2.4 | 0) : r() < 0.7 ? 1 : 0;
+              for (let k = 0; k < n; k++) {
+                const t = 0.12 + r() * 0.76,
+                  o = (r() - 0.5) * W * 0.5,
+                  x = r0[0] + (r2[0] - r0[0]) * t - uz * o,
+                  z = r0[1] + (r2[1] - r0[1]) * t + ux * o;
+                chim(x, z, yT - Math.abs(o) * SL);
+              }
+              if (r() < 0.16) {
+                const x = r0[0],
+                  z = r0[1];
+                FD(x, yT + 1.2 * hU, z, 0.12 * wpm, 2.6 * hU, 0.12 * wpm, '#8d8a92');
+                FD(x, yT + 2.2 * hU, z, 1.3 * wpm, 0.08 * hU, 0.1 * wpm, '#8d8a92', r() * 3);
+                FD(x, yT + 1.8 * hU, z, 0.9 * wpm, 0.08 * hU, 0.1 * wpm, '#8d8a92', r() * 3);
+              }
+            }
+            return yT;
+          }
+        }
+        for (const d0 of [7.5, 5.8, 4.4, 3.2, 2.2]) {
+          const d = d0 * wpm,
+            I = S.map(R => inset(R, d));
+          if (!(sA(I[0]) < 0 && -sA(I[0]) > 0.02 * ar && I.every((R, k) => R.every(pt => pip(pt[0], pt[1], O)) && (k === 0 || sA(R) > 0)))) continue;
+          let good = true;
+          for (let k = 0; k < S.length && good; k++) for (let a = 0; a < S[k].length; a++) {
+            const b = (a + 1) % S[k].length;
+            if ((S[k][b][0] - S[k][a][0]) * (I[k][b][0] - I[k][a][0]) + (S[k][b][1] - S[k][a][1]) * (I[k][b][1] - I[k][a][1]) <= 0) {
+              good = false;
+              break;
+            }
+          }
+          if (!good) continue;
+          const E = S.map(R => inset(R, -e)),
+            rh = Math.min(5 * hU, d * SL),
+            yT = yR + rh,
+            mns = (id === 'lione' || id === 'marsiglia') && d0 < 5 ? 1 : 0;
+          dark();
+          E.forEach(R => fasc(R, yE));
+          col.copy(roofC);
+          E.forEach((R, rn) => {
+            const Q = I[rn];
+            for (let a = 0; a < R.length; a++) {
+              const b = (a + 1) % R.length,
+                L = hyp(R[b][0] - R[a][0], R[b][1] - R[a][1]) / wpm,
+                Lt = hyp(Q[b][0] - Q[a][0], Q[b][1] - Q[a][1]) / wpm,
+                v0 = V(R[a][0], yE, R[a][1], 0, 0, sd + mns, 2),
+                v1 = V(R[b][0], yE, R[b][1], L, 0, sd + mns, 2),
+                v2 = V(Q[b][0], yT, Q[b][1], (L + Lt) / 2, 1, sd + mns, 2),
+                v3 = V(Q[a][0], yT, Q[a][1], (L - Lt) / 2, 1, sd + mns, 2);
+              tri(v0, v1, v2);
+              tri(v0, v2, v3);
+            }
+          });
+          if (ar > 520 * wpm * wpm) col.set(['#8f8a85', '#9b958d', '#837f7e'][r() * 3 | 0]);else col.lerp(GREY, 0.3).multiplyScalar(0.94);
+          flatTop(I, yT, 1, sd);
+          const n = 1 + (r() * Math.min(4, ar / (260 * wpm * wpm)) | 0);
+          for (let k = 0; k < n; k++) {
+            const Q = I[0],
+              a = r() * Q.length | 0,
+              t = r(),
+              b = (a + 1) % Q.length,
+              x = Q[a][0] + (Q[b][0] - Q[a][0]) * t,
+              z = Q[a][1] + (Q[b][1] - Q[a][1]) * t;
+            chim(x, z, yT);
+          }
+          return yT;
+        }
+        return 0;
+      };
       let tS = performance.now();
       for (let q = 0; q < D.length;) {
         if (performance.now() - tS > (coarse ? 24 : 40)) {
@@ -4222,7 +4421,7 @@ window.SOTO_EURO = {
           tall = hm >= 40; // seme a scatti: il materiale lo arrotonda e resta identico su tutta la facciata
         const fk = r() < 0.3 ? r() : hash(id + ':' + (cx / (cs * 2.4) | 0) + ':' + (cz / (cs * 2.4) | 0));
         const tn = tints.find(q => cx > q[0] && cx < q[2] && cz > q[1] && cz < q[3]),
-          FACE = tn ? tn[4] : p.face;
+          FACE = tn ? tn[4] : HPAL ? HPAL[0] : p.face;
         jit(col.copy(cc(tall ? tallC : FACE[fk * FACE.length | 0])), (r() - 0.5) * 0.07);
         const vB = (yB - g1) / bh * rows;
         // Stile di facciata: 0 palazzo tradizionale, 1 condominio moderno con balconi, 2 vetrata continua (torri), 3 capannone.
@@ -4285,8 +4484,15 @@ window.SOTO_EURO = {
         }
         ar = Math.abs(ar) / 2;
         const pitched = convex && !tall && hm < 30 && ar < 1600 * wpm * wpm && r() < 0.85;
-        let tp = yR;
-        if (pitched) {
+        let tp = yR,
+          hT = 0;
+        const faceC = HQ ? new THREE.Color(Cc[wv0 * 3] / 255, Cc[wv0 * 3 + 1] / 255, Cc[wv0 * 3 + 2] / 255) : null;
+        if (HQ && !tall && hm < 34 && sty !== 3 && (sty === 0 || s2 < 0.12) && ar > 14 * wpm * wpm && ar < 9000 * wpm * wpm && sd * 3.7 % 1 > (id === 'genova' ? 0.28 : 0.1)) hT = hqRoof(rings, yR, sd, ar, hm, rows, bh, sdW, wk, faceC);
+        if (HQ && sty < 2 && hm < 45) facQ.push([O, g1, yR, bh, rows, sd, sty, hT > 0, faceC]);
+        if (hT) {
+          tp = hT;
+          if (r() < 0.03) smokeAt.push([cx, cz, tp]);
+        } else if (pitched) {
           jit(col.copy(cc(RF[r() * RF.length | 0])), (r() - 0.5) * 0.06);
           const rh = Math.min(4.5 * hU, 0.4 * Math.sqrt(ar)),
             I = O.map(pt => [cx + (pt[0] - cx) * 0.42, cz + (pt[1] - cz) * 0.42]);
@@ -4350,7 +4556,7 @@ window.SOTO_EURO = {
               if (pip(px, pz, I)) dbox.push([px, tp + ch / 2, pz, cw, ch, cw, '#8d5f4c']);
             }
           } else {
-            jit(col.copy(cc(tall ? '#8f8a98' : sty || ar0 > 900 ? ['#7d7a84', '#8f8b93', '#74787f', '#8a857e'][r() * 4 | 0] : RF[r() * RF.length | 0])).lerp(GREY, sty || ar0 > 900 ? 0 : 0.35), (r() - 0.5) * 0.05);
+            jit(col.copy(cc(tall ? '#8f8a98' : sty || ar0 > 900 ? ['#7d7a84', '#8f8b93', '#74787f', '#8a857e'][r() * 4 | 0] : RF[r() * RF.length | 0])).lerp(GREY, sty || ar0 > 900 ? 0 : HQ ? 0.6 : 0.35), (r() - 0.5) * 0.05);
             // Tetto piano: guaina, terrazza piastrellata o tetto verde; parapetto e volumi tecnici.
             const rt = tall || ar0 > 900 ? s2 > 0.9 ? 2 : 0 : s2 > 0.94 ? 2 : !sty && sd * 3.7 % 1 < 0.35 ? 1 : 0,
               par = !coarse && ar0 > 70 ? 0.26 : 0,
@@ -4433,7 +4639,7 @@ window.SOTO_EURO = {
         lione: '#8a8f98',
         mantova: '#56604a',
         marsiglia: '#5f8fa8'
-      }[id]));
+      }[id], HQ));
       m.castShadow = m.receiveShadow = true;
       m.userData.smokeAt = smokeAt;
       m.userData.pitch = pitch;
@@ -4669,6 +4875,10 @@ window.SOTO_EURO = {
       rLamps = [];
     const peop = [],
       railRoutes = [];
+    // PC: resa piena (HQ). Una mappa unica dell'asfalto di tutta la citta: ogni punto sa quanto dista dal bordo della carreggiata piu vicina.
+    let rdU = null,
+      rdAt = null,
+      deckG = null;
     const roadMesh = function* () {
       const D = G.rd,
         sxm = NX * cs / G.fpW,
@@ -4698,6 +4908,7 @@ window.SOTO_EURO = {
         RAILC = new THREE.Color('#37313f'),
         TUNC = new THREE.Color('#786d86'),
         ISLE = new THREE.Color('#5f9444'),
+        ASPH = new THREE.Color('#5d5b63'),
         CARC = ['#d9d6d0', '#2a2c33', '#8a8f98', '#b23b34', '#3a5a8c', '#e9e6e0', '#55595f', '#c9b98a'];
       const lines = [];
       let np = 0;
@@ -4858,12 +5069,30 @@ window.SOTO_EURO = {
             S = arc[n],
             N = pts.length,
             tot = S[N - 1];
-          if (hyp(pts[0][0] - pts[N - 1][0], pts[0][1] - pts[N - 1][1]) < 3 * wpm || tot < 15 * wpm) {
+          if (hyp(pts[0][0] - pts[N - 1][0], pts[0][1] - pts[N - 1][1]) < 3 * wpm || tot < (HQ ? 24 : 15) * wpm) {
             L[3] = new Float32Array(N).fill(-1);
             return;
           }
-          const js = J[n].sort((x, y) => x[0] - y[0]);
+          let js = J[n].sort((x, y) => x[0] - y[0]);
           if (!js.length) return;
+          if (HQ) {
+            // incroci a meno di 26 m l'uno dall'altro: un solo incrocio grande, senza strisce e linee nel mezzo
+            const M2 = [];
+            let lo = js[0][0] - js[0][1] * wpm,
+              hi = js[0][0] + js[0][1] * wpm;
+            const put = () => M2.push([(lo + hi) / 2, (hi - lo) / 2 / wpm]);
+            for (let k = 1; k < js.length; k++) {
+              const a = js[k][0] - js[k][1] * wpm,
+                b = js[k][0] + js[k][1] * wpm;
+              if (a - hi < 26 * wpm) hi = Math.max(hi, b);else {
+                put();
+                lo = a;
+                hi = b;
+              }
+            }
+            put();
+            js = M2;
+          }
           const nP = [],
             nS = [];
           let q = 0;
@@ -4890,6 +5119,199 @@ window.SOTO_EURO = {
         });
       }
       if (pv) yield 3;
+      const RHW = [0, 2.75, 4.5, 6],
+        EXT = 5.8,
+        viad = (pts, br) => br && pts.some((q, a) => {
+          const c = cellT(q[0], q[1]);
+          return c !== 'w' && c !== 'x' && Math.min(a, pts.length - 1 - a) >= 2;
+        });
+      let hF = null;
+      const pf0 = [];
+      if (HQ) {
+        lines.forEach(L => {
+          L[4] = L[2] ? viad(L[1], 1) : false;
+        });
+        const mx = NX * cs / wpm,
+          mz = NZ * cs / wpm,
+          tx = Math.max(1.25, Math.max(mx, mz) / 8000),
+          TW = Math.ceil(mx / tx),
+          TH = Math.ceil(mz / tx),
+          RA = new Uint8Array(TW * TH).fill(255),
+          k0 = 1 / (wpm * tx);
+        const seg = (A, Bp, hw) => {
+          // distanza dal bordo (metri), 1/16 di metro per unita
+          const ax = (A[0] - ox) * k0 - 0.5,
+            az = (A[1] - oz) * k0 - 0.5,
+            bx = (Bp[0] - ox) * k0 - 0.5,
+            bz = (Bp[1] - oz) * k0 - 0.5,
+            R = (hw + 7.6) / tx,
+            dx = bx - ax,
+            dz = bz - az,
+            l2 = dx * dx + dz * dz || 1e-9;
+          const i0 = Math.max(0, Math.ceil(Math.min(ax, bx) - R)),
+            i1 = Math.min(TW - 1, Math.floor(Math.max(ax, bx) + R)),
+            j0 = Math.max(0, Math.ceil(Math.min(az, bz) - R)),
+            j1 = Math.min(TH - 1, Math.floor(Math.max(az, bz) + R));
+          for (let j = j0; j <= j1; j++) for (let i = i0, o = j * TW + i0; i <= i1; i++, o++) {
+            let t = ((i - ax) * dx + (j - az) * dz) / l2;
+            t = t < 0 ? 0 : t > 1 ? 1 : t;
+            const ex = i - ax - dx * t,
+              ez = j - az - dz * t,
+              d = 128 + (Math.sqrt(ex * ex + ez * ez) * tx - hw) * 16,
+              v = d < 0 ? 0 : d > 255 ? 255 : d + 0.5 | 0;
+            if (v < RA[o]) RA[o] = v;
+          }
+        };
+        let tQ = performance.now();
+        for (const [cl, pts,,, vd] of lines) {
+          if (cl < 1 || cl > 3) continue;
+          const N = pts.length;
+          for (let a = 1; a < N; a++) if (!vd || a < 3 || a > N - 3) seg(pts[a - 1], pts[a], RHW[cl]);
+          if (performance.now() - tQ > 40) {
+            yield 3;
+            tQ = performance.now();
+          }
+        }
+        // Spazi tra due carreggiate: sulla linea di mezzo si misura la larghezza vera; sotto G1 metri diventa asfalto (angoli raccordati compresi), sotto G2 spartitraffico pavimentato.
+        const G1 = 4.8,
+          G2 = 11,
+          CL = new Uint8Array(RA),
+          fil = [],
+          D4 = [2, 2 * TW, 2 * TW + 2, 2 * TW - 2],
+          OR = [];
+        for (let k = 0; k < 8; k++) OR.push([Math.cos(k * Math.PI / 8), Math.sin(k * Math.PI / 8)]);
+        const smp = (x, z) => {
+          const a = Math.floor(x),
+            b = Math.floor(z);
+          if (a < 0 || b < 0 || a >= TW - 1 || b >= TH - 1) return 255;
+          const u = x - a,
+            v = z - b,
+            o = b * TW + a;
+          return (RA[o] * (1 - u) + RA[o + 1] * u) * (1 - v) + (RA[o + TW] * (1 - u) + RA[o + TW + 1] * u) * v;
+        };
+        const ray = (x, z, dx, dz, lim) => {
+          let t = 0;
+          for (let k = 0; k < 14; k++) {
+            const d = (smp(x + dx * t / tx, z + dz * t / tx) - 128) / 16;
+            if (d < 0.06) return t;
+            t += Math.max(0.05, d);
+            if (t > lim) return 99;
+          }
+          return t;
+        };
+        for (let j = 4; j < TH - 4; j++) {
+          for (let i = 4, o = j * TW + 4; i < TW - 4; i++, o++) {
+            const v = RA[o];
+            if (v <= 130 || v > 220) continue;
+            let rg = false;
+            for (let q = 0; q < 4 && !rg; q++) {
+              const a = RA[o - D4[q]],
+                b = RA[o + D4[q]];
+              rg = v - a > 9 && v - b > 9;
+            }
+            if (!rg) continue;
+            let g = 99,
+              bo = null,
+              ta = 0,
+              tb = 0;
+            for (const [dx, dz] of OR) {
+              const a = ray(i, j, dx, dz, Math.min(g, G2));
+              if (a >= g || a > G2) continue;
+              const b = ray(i, j, -dx, -dz, G2 - a);
+              if (a + b < g) {
+                g = a + b;
+                bo = [dx, dz];
+                ta = a;
+                tb = b;
+              }
+            }
+            if (!bo || g > G2) continue;
+            const c = Math.round(128 + 16 * (g < G1 ? Math.max(-3, (g - G1) * 1.5) : Math.min(1.65, 0.36 + (g - G1) * 0.5))),
+              n = Math.ceil((ta + tb) / tx) * 2 + 1;
+            for (let k = 0; k <= n; k++) {
+              const t = -tb + (ta + tb) * k / n,
+                x = Math.floor(i + bo[0] * t / tx),
+                z = Math.floor(j + bo[1] * t / tx);
+              if (x < 1 || z < 1 || x >= TW - 2 || z >= TH - 2) continue;
+              for (let e = 0; e < 4; e++) {
+                const q = z * TW + x + (e & 1) + (e >> 1) * TW;
+                if (c < CL[q] && RA[q] > 124) {
+                  CL[q] = c;
+                  if (c < 122) fil.push(q);
+                }
+              }
+            }
+          }
+          if ((j & 63) === 0 && performance.now() - tQ > 40) {
+            yield 3;
+            tQ = performance.now();
+          }
+        }
+        for (const o of fil) for (const e of [-1, 1, -TW, TW, -TW - 1, -TW + 1, TW - 1, TW + 1]) if (CL[o + e] > 108 && RA[o + e] < 134) CL[o + e] = 108;
+        const TX = new Uint8Array(TW * TH * 2);
+        for (let o = 0; o < RA.length; o++) {
+          TX[o * 2] = RA[o];
+          TX[o * 2 + 1] = CL[o];
+        }
+        const tR = new THREE.DataTexture(TX, TW, TH, THREE.LuminanceAlphaFormat);
+        tR.minFilter = tR.magFilter = THREE.LinearFilter;
+        tR.generateMipmaps = false;
+        tR.unpackAlignment = 1;
+        tR.needsUpdate = true;
+        tR.onUpdate = () => {
+          tR.image = {
+            data: null,
+            width: TW,
+            height: TH
+          };
+        }; // copiata nella scheda grafica: qui non serve piu
+        rdU = {
+          tR: {
+            value: tR
+          },
+          uRG: {
+            value: new THREE.Vector4(ox, oz, 1 / (TW * tx * wpm), 1 / (TH * tx * wpm))
+          }
+        };
+        rdAt = (x, z) => {
+          const i = Math.floor((x - ox) * k0),
+            j = Math.floor((z - oz) * k0);
+          return i < 0 || j < 0 || i >= TW || j >= TH ? 8 : (CL[j * TW + i] - 128) / 16;
+        };
+        // Quota comune: strade vicine poggiano sulla stessa superficie, niente gradini agli incroci.
+        const HC = 7 * wpm,
+          hw0 = Math.ceil(NX * cs / HC) + 3,
+          hs = new Map(),
+          hk = (i, j) => j * hw0 + i;
+        hF = {
+          add: (pts, Y) => pts.forEach((q, a) => {
+            const k = hk(Math.round((q[0] - ox) / HC) + 1, Math.round((q[1] - oz) / HC) + 1),
+              g0 = hs.get(k);
+            if (g0) {
+              g0[0] += Y[a];
+              g0[1]++;
+            } else hs.set(k, [Y[a], 1]);
+          }),
+          at: (x, z, y) => {
+            const u = (x - ox) / HC + 1,
+              v = (z - oz) / HC + 1,
+              i = Math.floor(u),
+              j = Math.floor(v);
+            let a = 0,
+              w = 0;
+            for (let b = -1; b < 3; b++) for (let c = -1; c < 3; c++) {
+              const g0 = hs.get(hk(i + c, j + b));
+              if (!g0) continue;
+              const d = (i + c - u) * (i + c - u) + (j + b - v) * (j + b - v),
+                e = Math.max(0, 1 - d / 4);
+              a += g0[0] / g0[1] * e;
+              w += e;
+            }
+            return w > 0.01 ? a / w : y;
+          }
+        };
+        np += lines.length * 30;
+      }
       np = Math.ceil(np) + 16;
       const P = new Float32Array(np * 6),
         Cc = new Uint8Array(np * 6),
@@ -5027,8 +5449,18 @@ window.SOTO_EURO = {
           dbox.push([q[0], y + cs * 0.29, q[1], cs * 0.4, cs * 0.07, cs * 0.4, '#b3a798']);
         });
       });
-      let tR = performance.now();
-      for (const [cl, pts, br, EJ] of lines) {
+      if (HQ) lines.forEach(([cl, pts,,, vd], n) => {
+        if (cl < 4 && !vd) {
+          pf0[n] = profile(pts, (WID[cl] / 2 + (cl ? 1.7 : 0)) * wpm);
+          hF.add(pts, pf0[n]);
+        }
+      });
+      const deck = [],
+        dq = (a, b, c, d, col) => deck.push([a, b, c, d, col]);
+      let tR = performance.now(),
+        ln = -1;
+      for (const [cl, pts, br, EJ, vd] of lines) {
+        ln++;
         if (pv && performance.now() - tR > 24) {
           yield 0;
           tR = performance.now();
@@ -5038,22 +5470,70 @@ window.SOTO_EURO = {
           R3 = [],
           N = pts.length,
           SW = cl === 2 || cl === 3 ? 1.7 : cl === 1 ? 1.3 : 0,
-          Y = profile(pts, hw + SW * wpm);
+          Y = HQ && pf0[ln] ? pf0[ln].map((y, a) => Math.max(y - 0.004, hF.at(pts[a][0], pts[a][1], y))) : profile(pts, hw + SW * wpm),
+          MP = HQ && cl > 0 && cl < 4 && !vd,
+          T0 = HQ && !MP ? 20 : 0;
         // viadotti: i tratti segnati come ponte ma su terra si alzano su piloni
         const vl = br ? pts.map((q, a) => {
           const c = cellT(q[0], q[1]);
           return c === 'w' || c === 'x' ? 0 : 0.085 * Math.min(1, a / 4, (N - 1 - a) / 4);
         }) : null;
-        if (SW) emit(pts, 0, N - 1, hw + SW * wpm, SIDE, 0.0095, vl, Y, cl === 1 ? 5 : 4); // tutti i marciapiedi sotto tutte le strade: non tagliano piu gli incroci
-        emit(pts, 0, N - 1, hw, COL[cl], lift, vl, Y, cl > 3 ? 9 : cl, EJ);
-        if (cl >= 1 && cl <= 3 && N > 1) [[0, 1], [N - 1, N - 2]].forEach(([e, f]) => {
-          const L = hyp(pts[e][0] - pts[f][0], pts[e][1] - pts[f][1]) || 1;
-          const ux = (pts[e][0] - pts[f][0]) / L,
-            uz = (pts[e][1] - pts[f][1]) / L,
-            yy = Y[e] + lift + (vl ? vl[e] : 0);
-          cap(pts[e][0], pts[e][1], ux, uz, hw + SW * wpm, SIDE, yy - lift + 0.0095, 7);
-          cap(pts[e][0], pts[e][1], ux, uz, hw, COL[cl], yy, 6);
-        });
+        if (MP) {
+          // PC: un solo nastro largo; asfalto, marciapiede e raccordi li decide la mappa
+          emit(pts, 0, N - 1, hw + EXT * wpm, ASPH, 0.016, null, Y, cl, EJ);
+          if (N > 1) [[0, 1], [N - 1, N - 2]].forEach(([e, f]) => {
+            const L = hyp(pts[e][0] - pts[f][0], pts[e][1] - pts[f][1]) || 1;
+            cap(pts[e][0], pts[e][1], (pts[e][0] - pts[f][0]) / L, (pts[e][1] - pts[f][1]) / L, hw + EXT * wpm, ASPH, Y[e] + 0.0145, 6);
+          });
+        } else {
+          if (SW) emit(pts, 0, N - 1, hw + SW * wpm, SIDE, 0.0095, vl, Y, (cl === 1 ? 5 : 4) + T0); // tutti i marciapiedi sotto tutte le strade: non tagliano piu gli incroci
+          emit(pts, 0, N - 1, hw, COL[cl], lift, vl, Y, cl > 3 ? 9 : cl + (cl ? T0 : 0), EJ);
+          if (cl >= 1 && cl <= 3 && N > 1) [[0, 1], [N - 1, N - 2]].forEach(([e, f]) => {
+            const L = hyp(pts[e][0] - pts[f][0], pts[e][1] - pts[f][1]) || 1;
+            const ux = (pts[e][0] - pts[f][0]) / L,
+              uz = (pts[e][1] - pts[f][1]) / L,
+              yy = Y[e] + lift + (vl ? vl[e] : 0);
+            cap(pts[e][0], pts[e][1], ux, uz, hw + SW * wpm, SIDE, yy - lift + 0.0095, 7 + T0);
+            cap(pts[e][0], pts[e][1], ux, uz, hw, COL[cl], yy, 6 + T0);
+          });
+        }
+        if (HQ && br && !vd && cl < 4) {
+          // ponte: impalcato, parapetti e pile seguono il tracciato della strada
+          const bw = hw + (cl ? 1.9 : 0.4) * wpm,
+            HU3 = wpm * 2,
+            edg = (a, s, dy) => {
+              const A = pts[Math.max(0, a - 1)],
+                Bp = pts[Math.min(N - 1, a + 1)],
+                L = hyp(Bp[0] - A[0], Bp[1] - A[1]) || 1;
+              return [pts[a][0] - (Bp[1] - A[1]) / L * s, Y[a] + dy, pts[a][1] + (Bp[0] - A[0]) / L * s];
+            };
+          let run = 0;
+          for (let a = 1; a < N; a++) {
+            run += hyp(pts[a][0] - pts[a - 1][0], pts[a][1] - pts[a - 1][1]) / wpm;
+            for (const s of [-1, 1]) {
+              const o1 = s * bw,
+                o2 = s * (bw - 0.35 * wpm),
+                up = 0.02 + 1.0 * HU3,
+                dn = -1.7 * HU3;
+              if (cl && rdAt && Math.max(...[a - 1, a].map(q => {
+                const e = edg(q, s * (bw + 1.2 * wpm), 0);
+                return -rdAt(e[0], e[2]);
+              })) > -0.4) continue;
+              dq(edg(a - 1, o1, dn), edg(a, o1, dn), edg(a, o1, up), edg(a - 1, o1, up), '#b8ad9f');
+              dq(edg(a - 1, o1, up), edg(a, o1, up), edg(a, o2, up), edg(a - 1, o2, up), '#d9d0c2');
+              dq(edg(a - 1, o2, up), edg(a, o2, up), edg(a, o2, 0), edg(a - 1, o2, 0), '#c6bbad');
+            }
+            if (run > 26 && a < N - 2) {
+              const c = cellT(pts[a][0], pts[a][1]);
+              if (c === 'w' || c === 'x') {
+                run = 0;
+                const A = pts[a - 1],
+                  Bp = pts[a + 1];
+                dbox.push([pts[a][0], Y[a] - 0.5 * wk - 0.5 * HU3, pts[a][1], 3.2 * wpm, 1.0 * wk, bw * 2 - 1.2 * wpm, '#a79c8f', Math.atan2(-(Bp[1] - A[1]), Bp[0] - A[0])]);
+              }
+            }
+          }
+        }
         // rotatoria: un anello chiuso e piccolo riceve l'isola centrale verde col suo cordolo
         if (cl >= 1 && cl <= 3 && N >= 6 && hyp(pts[0][0] - pts[N - 1][0], pts[0][1] - pts[N - 1][1]) < 3 * wpm) {
           let mx = 0,
@@ -5091,7 +5571,7 @@ window.SOTO_EURO = {
             x = pts[a][0] - dz * off * sd,
             z = pts[a][1] + dx * off * sd,
             ct2 = cellT(x, z);
-          if (ct2 === 'w' || ct2 === 'x') continue;
+          if (ct2 === 'w' || ct2 === 'x' || HQ && (EJ && EJ[a] < 9 || rdAt(x, z) > -0.3 || rdAt(x - dz * 2 * wpm * sd, z + dx * 2 * wpm * sd) < 0.2)) continue;
           const ry = Math.atan2(-dz, dx),
             hU2 = wpm * 2,
             y = Y[a] + lift;
@@ -5133,7 +5613,11 @@ window.SOTO_EURO = {
             R3.push([x, y, z, dx, dz]);
             if (a % 6 === 3 && !up) {
               const sd = a / 6 % 2 < 1 ? 1 : -1,
-                off = hw + 1.6 * wpm;
+                off = hw + (HQ ? 1.0 : 1.6) * wpm;
+              if (HQ && (() => {
+                const d = rdAt(x - dz * off * sd, z + dx * off * sd);
+                return d < 0.4 || d > 2.5;
+              })()) continue;
               if (a % 12 === 3) rLamps.push([x - dz * off * sd, hAt(x - dz * off * sd, z + dx * off * sd), z + dx * off * sd]);else if (r() < 0.5) av.push([x + dz * off * sd * 1.3, z - dx * off * sd * 1.3, hAt(x + dz * off * sd * 1.3, z - dx * off * sd * 1.3), cs * 0.45]);
             }
           }
@@ -5143,6 +5627,33 @@ window.SOTO_EURO = {
           hw
         });
       }
+      if (deck.length) {
+        const DP = new Float32Array(deck.length * 18),
+          DC = new Float32Array(deck.length * 18),
+          c = new THREE.Color();
+        let o = 0;
+        deck.forEach(([a, b, c2, d, h]) => {
+          c.set(h);
+          [a, b, c2, a, c2, d].forEach(v => {
+            DP[o] = v[0];
+            DP[o + 1] = v[1];
+            DP[o + 2] = v[2];
+            DC[o] = c.r;
+            DC[o + 1] = c.g;
+            DC[o + 2] = c.b;
+            o += 3;
+          });
+        });
+        const dg = new THREE.BufferGeometry();
+        dg.setAttribute('position', new THREE.BufferAttribute(DP, 3));
+        dg.setAttribute('color', new THREE.BufferAttribute(DC, 3));
+        dg.computeVertexNormals();
+        deckG = new THREE.Mesh(dg, new THREE.MeshLambertMaterial({
+          vertexColors: true,
+          side: THREE.DoubleSide
+        }));
+        deckG.castShadow = deckG.receiveShadow = true;
+      }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(P.subarray(0, nv * 3), 3));
       geo.setAttribute('color', new THREE.BufferAttribute(Cc.subarray(0, nv * 3), 3, true));
@@ -5150,6 +5661,7 @@ window.SOTO_EURO = {
       geo.setAttribute('aJ', new THREE.BufferAttribute(AJ.subarray(0, nv), 1));
       geo.setIndex(new THREE.BufferAttribute(IX.subarray(0, ni), 1));
       fastNormals(geo);
+      if (HQ) geo.addEventListener('dispose', () => rdU.tR.value.dispose());
       const mt = shadeW(new THREE.MeshLambertMaterial({
           vertexColors: true,
           side: THREE.DoubleSide,
@@ -5161,7 +5673,7 @@ window.SOTO_EURO = {
       mt.extensions = {
         derivatives: true
       };
-      mt.customProgramCacheKey = () => 'soto-w-road2';
+      mt.customProgramCacheKey = () => HQ ? 'soto-w-road3' : 'soto-w-road2';
       // Asfalto, segnaletica, lastricato e cordoli: disegnati dal materiale, il dettaglio compare solo da vicino.
       mt.onBeforeCompile = sh => {
         ob(sh);
@@ -5170,9 +5682,61 @@ window.SOTO_EURO = {
         sh.uniforms.uM = {
           value: 1 / wpm
         };
+        if (HQ) Object.assign(sh.uniforms, rdU);
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aR;\nattribute float aJ;\nvarying vec4 vR;\nvarying float vJ;').replace('#include <begin_vertex>', '#include <begin_vertex>\n        vR = aR; vJ = aJ;');
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uRd;\nuniform float uM;\nuniform float uNight;\nvarying vec4 vR;\nvarying float vJ;\nfloat rH(vec2 p) { return fract(sin(dot(p, vec2(63.7, 157.3))) * 24634.63); }\nfloat rB(float d, float w, float px) { return clamp((w - d) / px + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / px); }').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        if (vR.z < 8.5) {
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + (HQ ? 'uniform sampler2D tR;\nuniform vec4 uRG;\n' : '') + 'uniform float uRd;\nuniform float uM;\nuniform float uNight;\nvarying vec4 vR;\nvarying float vJ;\nfloat rH(vec2 p) { return fract(sin(dot(p, vec2(63.7, 157.3))) * 24634.63); }\nfloat rB(float d, float w, float px) { return clamp((w - d) / px + 0.5, 0.0, 1.0) * min(1.0, 2.0 * w / px); }').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+${HQ ? `        float tyV = vR.z > 19.5 ? vR.z - 20.0 : vR.z, clo = 8.0, raw = 8.0, vXn = vR.x; bool mp = vR.z > 0.5 && vR.z < 6.5;
+        if (vR.z < 6.5) { vec4 rs = texture2D(tR, (vWP.xz - uRG.xy) * uRG.zw); raw = (rs.r * 255.0 - 128.0) / 16.0; clo = (rs.a * 255.0 - 128.0) / 16.0; if (mp ? clo > 1.7 : clo < 1.6) discard; }
+        float hwm = mp ? (tyV > 5.5 ? 40.0 : tyV > 2.5 ? 6.0 : tyV > 1.5 ? 4.5 : 2.75) : vR.w; vXn = vR.x * vR.w / hwm; if (mp && tyV < 3.5 && abs(vR.x * vR.w) - hwm > raw + 1.0) discard;
+        float asp = mp ? 1.0 - smoothstep(-0.5, 0.5, clo / max(fwidth(clo), 0.02)) : 1.0;
+        if (mp) diffuseColor.rgb *= mix(vec3(0.651, 0.624, 0.588) / vec3(0.365, 0.357, 0.388), vec3(1.0), asp);
+        if (tyV < 8.5) {
+          float ty = tyV, x = vXn * hwm, v = vR.y, ax = abs(x), ln = 0.0, aspK = max(step(0.5, ty) * step(ty, 3.5), step(5.5, ty) * step(ty, 6.5)); vec2 wm = vWP.xz * uM; vec3 rc = diffuseColor.rgb;
+          float px = max(length(fwidth(wm)), 0.02), fx = max(fwidth(x), 0.01), fv = max(fwidth(v), 0.01), fj = max(fwidth(vJ), 0.01), gk = 1.0 - smoothstep(0.12, 0.5, px);
+          if (mp && asp < 0.5) {
+            // marciapiede: lastre, cordolo chiaro e ombra della cunetta
+            vec2 sl = wm / vec2(0.8, 0.8), si = floor(sl), sf = abs(fract(sl) - 0.5); rc *= 0.9 + 0.18 * sNz(wm * 0.3); rc *= 1.0 + 0.12 * gk * (rH(si) - 0.5); rc *= 1.0 - 0.16 * gk * max(step(0.46, sf.x), step(0.46, sf.y));
+            rc = mix(rc, vec3(0.75, 0.73, 0.7), 0.8 * step(clo, 0.3)); rc *= 1.0 - 0.22 * step(1.55, clo);
+          } else if (aspK > 0.5) {
+            // asfalto: zone consumate, grana, fasce lucidate dalle ruote, macchie d'olio, rappezzi, crepe, tombini
+            rc *= 0.88 + 0.17 * sNz(wm * 0.07) + 0.1 * sNz(wm * 0.45); rc *= 1.0 + 0.16 * gk * (sH(floor(wm * 6.0)) - 0.5);
+            if (ty < 3.5) {
+              float lw = ty > 2.5 ? hwm * 0.5 : hwm, lc = abs(fract((x + hwm) / lw) - 0.5) * lw, st = 0.45 + 0.5 * sNz(vec2(x * 0.3, v * 0.035));
+              rc *= 1.0 + 0.1 * st * (1.0 - smoothstep(0.1, 0.55, abs(lc - 0.85))) - 0.11 * st * (1.0 - smoothstep(0.0, 0.5, lc));
+              vec2 pc = vec2((x + 40.0) / 2.7, v / 8.0), pi = floor(pc), pf = fract(pc); float ph = rH(pi), pin = step(0.12, pf.x) * step(pf.x, 0.88) * step(0.1 + 0.4 * rH(pi + 3.0), pf.y) * step(pf.y, 0.9), ed = min(min(pf.x - 0.12, 0.88 - pf.x) * 2.7, (0.9 - pf.y) * 8.0);
+              rc *= 1.0 - step(0.86, ph) * pin * (0.13 + 0.14 * gk * step(ed, 0.12));
+              rc *= 1.0 - 0.26 * gk * step(abs(sNz(wm * 0.42) - 0.5), 0.014) * step(0.55, sNz(wm * 0.05 + 31.0));
+              vec2 mh = vec2(x - (rH(vec2(floor(v / 29.0), 5.0)) - 0.5) * hwm, fract(v / 29.0) * 29.0 - 14.5); float mr = length(mh); rc *= 1.0 - gk * step(mr, 0.42) * (0.32 - 0.2 * step(mr, 0.33) * step(0.5, fract(mh.x * 5.0)));
+              rc *= 1.0 - 0.26 * (mp ? smoothstep(-0.75, -0.05, clo) : smoothstep(hwm - 0.75, hwm, ax));
+              // segnaletica: si interrompe agli incroci, dove compaiono linea d'arresto e strisce
+              float sg = sign(dFdx(vJ) * dFdx(v) + dFdy(vJ) * dFdy(v)), run = smoothstep(5.5, 5.9, vJ), near = 1.0 - smoothstep(20.0, 20.5, vJ);
+              if (ty > 2.5) {
+                ln = run * max(rB(abs(ax - 0.2), 0.09, fx), max(rB(abs(ax - hwm * 0.5), 0.09, fx) * max(near, rB(abs(fract(v / 9.0) - 0.25) * 9.0, 1.7, fv)), rB(abs(ax - (hwm - 0.4)), 0.08, fx)));
+                float lv = fract(v / 48.0) * 48.0, lx = abs(fract(ax / (hwm * 0.5)) - 0.5) * hwm * 0.5; lv = x < 0.0 ? lv : 8.0 - lv;
+                ln = max(ln, run * max(step(lx, 0.12) * step(1.0, lv) * step(lv, 4.4), step(lx, (6.2 - lv) * 0.3) * step(4.4, lv) * step(lv, 6.2)));
+              } else if (ty > 1.5) ln = run * rB(ax, 0.09, fx) * max(near, rB(abs(fract(v / 7.0) - 0.25) * 7.0, 1.5, fv));
+              ln = max(ln, rB(abs(vJ - 5.0), 0.24, fj) * step(0.0, x * sg) * step(0.25, ax) * step(ax, hwm - 0.35));
+              ln = max(ln, rB(abs(vJ - 2.6), 1.5, fj) * rB(abs(fract(x / 1.0) - 0.5), 0.25, fx) * step(ax, hwm - 0.3));
+              if (mp) { ln *= step(raw, 0.0) * step(ax, hwm);
+                // spazio tra due carreggiate: isola zebrata
+                float is = smoothstep(1.3, 1.5, raw) * step(clo, -0.5), pf = max(fwidth(wm.x + wm.y), 0.02); ln = max(ln, 0.75 * is * max(rB(abs(fract((wm.x + wm.y) / 2.6) - 0.5) * 2.6, 0.32, pf), 1.0 - smoothstep(0.1, 0.16, abs(raw - 1.45)))); }
+              rc = mix(rc, vec3(0.88, 0.87, 0.84), ln * (0.62 + 0.3 * sNz(wm * 1.7)) * (0.86 + 0.14 * step(0.3, sH(floor(wm * 7.0)))));
+            }
+          } else if (ty > 3.5) {
+            float kx = ty > 6.5 ? 1.0 : ax - (hwm - (ty > 4.5 ? 1.3 : 1.7)); vec2 sl = ty > 6.5 ? wm / 0.7 : vec2(kx / 0.62, v / 0.9), si = floor(sl), sf = abs(fract(sl) - 0.5);
+            rc *= 0.9 + 0.18 * sNz(wm * 0.3); rc *= 1.0 + 0.12 * gk * (rH(si) - 0.5); rc *= 1.0 - 0.17 * gk * max(step(0.45, sf.x), step(0.46, sf.y));
+            float cb = step(0.0, kx) * step(kx, 0.32); if (ty < 6.5) { rc = mix(rc, vec3(0.74, 0.72, 0.69) * (1.0 - 0.2 * gk * step(0.46, abs(fract(v) - 0.5))), cb * 0.75); rc *= 1.0 - 0.3 * step(kx, 0.0); }
+          } else {
+            vec2 sl = vec2(x / 0.55 + 30.0, v / 0.95 + step(0.5, fract(x / 1.1 + 15.0)) * 0.5), sf = abs(fract(sl) - 0.5); float ck = 1.0 - smoothstep(0.1, 0.35, px);
+            rc *= 0.9 + 0.2 * sNz(wm * 0.22); rc *= 1.0 + ck * (0.2 * (rH(floor(sl)) - 0.5) - 0.2 * max(step(0.43, sf.x), step(0.46, sf.y))); rc *= 1.0 - 0.16 * rB(ax, 0.16, fx);
+          }
+          diffuseColor.rgb = mix(diffuseColor.rgb, rc, max(uRd, 0.0));
+        }
+        if (tyV < 8.5 && uNight > 0.02) {
+          // lampioni: una chiazza di luce calda ogni 26 m, alternata sui due lati
+          float lv = vR.y / 26.0, sdl = mod(floor(lv), 2.0) * 2.0 - 1.0, d1 = fract(lv) - 0.5, d2 = vXn - sdl * 0.75;
+          totalEmissiveRadiance += vec3(1.0, 0.7, 0.36) * diffuseColor.rgb * 1.5 * clamp(uNight, 0.0, 1.0) * exp(-d1 * d1 * 30.0 - d2 * d2 * 1.3);
+        }` : `        if (vR.z < 8.5) {
           float ty = vR.z, hwm = vR.w, x = vR.x * hwm, v = vR.y, ax = abs(x), ln = 0.0, aspK = max(step(0.5, ty) * step(ty, 3.5), step(5.5, ty) * step(ty, 6.5)); vec2 wm = vWP.xz * uM; vec3 rc = diffuseColor.rgb;
           float px = max(length(fwidth(wm)), 0.02), fx = max(fwidth(x), 0.01), fv = max(fwidth(v), 0.01), fj = max(fwidth(vJ), 0.01), gk = 1.0 - smoothstep(0.12, 0.5, px);
           if (aspK > 0.5) {
@@ -5211,7 +5775,7 @@ window.SOTO_EURO = {
           // lampioni: una chiazza di luce calda ogni 26 m, alternata sui due lati
           float lv = vR.y / 26.0, sdl = mod(floor(lv), 2.0) * 2.0 - 1.0, d1 = fract(lv) - 0.5, d2 = vR.x - sdl * 0.75;
           totalEmissiveRadiance += vec3(1.0, 0.7, 0.36) * diffuseColor.rgb * 1.5 * clamp(uNight, 0.0, 1.0) * exp(-d1 * d1 * 30.0 - d2 * d2 * 1.3);
-        }`);
+        }`}`);
       };
       const m = new THREE.Mesh(geo, mt);
       m.receiveShadow = true;
@@ -5220,6 +5784,101 @@ window.SOTO_EURO = {
     const rdM = RD ? yield* roadMesh() : null;
     mark('strade');
     yield 4;
+    if (HQ && rdAt) {
+      // Rilievi di facciata: marcapiano, cornicione, balconi con ringhiera, tende dei negozi, condizionatori. Le regole sono le stesse del materiale.
+      const hU = wpm * 2,
+        pitch = 5 * wpm,
+        FDt = (x, y, z, sx, sy, sz, c, ry, rx) => fdet.push([x, y, z, sx, sy, sz, c, ry || 0, rx || 0]);
+      const facade = (O, g1, yR, bh, rows, bz, sty, pitchedR, fc) => {
+        const fh = bh / rows,
+          fr = v => v - Math.floor(v),
+          hasB = fr(bz * 19) > 0.35,
+          bm = Math.floor(fr(bz * 23) * 3),
+          g3 = fr(bz * 3 + 0.2),
+          shop = g3 >= 0.33 && g3 < 0.66,
+          k7 = Math.floor(bz * 57),
+          light = '#' + fc.clone().lerp(new THREE.Color('#f2ece0'), 0.45).getHexString(),
+          dk = fr(bz * 5) > 0.6;
+        for (let a = 0; a < O.length; a++) {
+          const A = O[a],
+            Bp = O[(a + 1) % O.length],
+            dx = Bp[0] - A[0],
+            dz = Bp[1] - A[1],
+            len = hyp(dx, dz);
+          if (len < 5.5 * wpm) continue;
+          {
+            const ux = dx / len,
+              uz = dz / len,
+              ox2 = -uz * 5 * wpm,
+              oz2 = ux * 5 * wpm;
+            let near = 99;
+            for (const t of [0.2, 0.5, 0.8]) near = Math.min(near, rdAt(A[0] + dx * t + ox2, A[1] + dz * t + oz2));
+            if (near > 6.5) continue;
+          }
+          const nx = -dz / len,
+            nz = dx / len,
+            ry = Math.atan2(-dz, dx),
+            nw = Math.max(1, Math.round(len / pitch)),
+            bw = len / nw,
+            u0 = a * 16,
+            at = (t, out) => [A[0] + dx * t / len + nx * out, A[1] + dz * t / len + nz * out];
+          if (sty === 0 && rows > 1) {
+            const q = at(len / 2, 0.08 * wpm);
+            FDt(q[0], g1 + fh * 1.04, q[1], len, 0.2 * hU, 0.32 * wpm, light, ry);
+            if (!pitchedR) FDt(at(len / 2, 0.2 * wpm)[0], yR - 0.12 * hU, at(len / 2, 0.2 * wpm)[1], len + 0.5 * wpm, 0.34 * hU, 0.75 * wpm, light, ry);
+          }
+          for (let i = 0; i < nw; i++) {
+            const sx = u0 + i,
+              c0 = (i + 0.5) * bw;
+            if (sty === 0 && hasB && len > 7 * wpm) {
+              const okc = bm === 0 ? (sx + 1) % 3 === 0 : bm === 1 ? sx % 2 === 0 : true;
+              if (okc) for (let f = 1; f < (bm === 2 ? Math.min(2, rows) : rows); f++) {
+                const y = g1 + f * fh,
+                  w = bw * 0.74,
+                  D = 0.85 * wpm,
+                  q = at(c0, D / 2);
+                FDt(q[0], y + 0.02 * hU, q[1], w, 0.16 * hU, D, light, ry);
+                const q2 = at(c0, D);
+                rails.push([q2[0], y + 0.6 * hU, q2[1], w, 1.0 * hU, 0.07 * wpm, ry]);
+                for (const s of [-1, 1]) {
+                  const q3 = at(c0 + s * w / 2, D / 2);
+                  rails.push([q3[0], y + 0.6 * hU, q3[1], D, 1.0 * hU, 0.07 * wpm, ry + Math.PI / 2]);
+                }
+              }
+            }
+            if (sty === 1 && sx % 2 === 0 && i + 1 < nw && (sx / 2 + k7) % 2 === 0) for (let f = 1; f < rows; f++) {
+              const y = g1 + f * fh,
+                w = bw * 1.94,
+                D = 1.3 * wpm,
+                q = at((i + 1) * bw, D / 2),
+                q2 = at((i + 1) * bw, D);
+              FDt(q[0], y, q[1], w, 0.2 * hU, D, '#d8d4cc', ry);
+              FDt(q2[0], y + 0.55 * hU, q2[1], w, 0.95 * hU, 0.12 * wpm, dk ? '#8f9aa0' : '#e2dfd8', ry);
+            }
+            if (rows > 1 && (shop && sty === 0 || sty === 1) && r() < 0.32) {
+              const q = at(c0, 0.75 * wpm),
+                y = g1 + fh * 0.78;
+              FDt(q[0], y, q[1], bw * 0.86, 0.08 * hU, 1.6 * wpm, ['#a8453a', '#3f6b54', '#d9cdb4', '#39475f', '#b98a3e', '#8a8f98'][r() * 6 | 0], ry, 0.5);
+            }
+            if (rows > 2 && sty < 2 && r() < 0.05) {
+              const f = 1 + (r() * (rows - 1) | 0),
+                q = at((i + 0.02) * bw, 0.22 * wpm);
+              FDt(q[0], g1 + (f + 0.4) * fh, q[1], 0.95 * wpm, 0.75 * hU, 0.42 * wpm, '#d6d5d0', ry);
+            }
+          }
+        }
+      };
+      let tF = performance.now();
+      for (const q of facQ) {
+        facade(...q);
+        if (performance.now() - tF > 40) {
+          yield 4;
+          tF = performance.now();
+        }
+      }
+      facQ.length = 0;
+      mark('facciate');
+    }
     if (pv && rdM) {
       rdT = tile(rdM, TSZ, krF(rdM.geometry.attributes.aR.array));
       pv.add(rdT);
@@ -5227,7 +5886,7 @@ window.SOTO_EURO = {
       pvC.dirty = true;
       yield 4;
     }
-    const brM = inst(B(1, 1, 1), white(), bridges, (o, [x, z, y], col) => {
+    const brM = inst(B(1, 1, 1), white(), HQ && RD ? [] : bridges, (o, [x, z, y], col) => {
       o.position.set(x, y, z);
       o.scale.set(cs, 0.12 * wk, cs);
       col.set('#4a4058');
@@ -5460,9 +6119,10 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
         g.add(ap);
       }
     }
+    if (deckG) g.add(deckG);
     const brx = [],
       arches = [];
-    bridges.forEach(([x, z, yb, i, j]) => {
+    (HQ && RD ? [] : bridges).forEach(([x, z, yb, i, j]) => {
       const tAt = (a, b) => a >= 0 && b >= 0 && a < NX && b < NZ ? G.t[b * NX + a] : '';
       let h = 1,
         v = 1;
@@ -6112,7 +6772,7 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
       return l > 0.5 ? [gx / l, gz / l] : null;
     };
     // Banchine: bordo in pietra e bitte lungo le rive costruite (non su parchi e spiagge).
-    if (FP && corA) {
+    if (FP && corA && !HQ) {
       const CW = NX + 1;
       for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
         const c = ct[j * NX + i];
@@ -6451,6 +7111,54 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
     });
     propM.frustumCulled = false;
     g.add(propM);
+    let fdG = null;
+    rdAt = null;
+    if (HQ && fdet.length) {
+      fdG = new THREE.Group();
+      g.add(fdG);
+      const keepS = m => {
+        m.frustumCulled = false;
+        return m;
+      };
+      fdG.add(tile(keepS(inst(B(1, 1, 1), white(), fdet, (o, [x, y, z, sx, sy, sz, c, ry, rx], col) => {
+        o.position.set(x, y, z);
+        o.rotation.order = 'YXZ';
+        o.rotation.set(rx, ry, 0);
+        o.scale.set(sx, sy, sz);
+        col.set(c);
+      })), TSZ * 0.6));
+      if (rails.length) {
+        const rm = new THREE.MeshLambertMaterial({
+          color: '#23232a',
+          side: THREE.DoubleSide
+        });
+        rm.extensions = {
+          derivatives: true
+        };
+        rm.customProgramCacheKey = () => 'soto-rail';
+        rm.onBeforeCompile = sh => {
+          sh.uniforms.uM = {
+            value: 1 / wpm
+          };
+          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uM;\nvarying vec2 vRl;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vRl = vec2(position.x * length(instanceMatrix[0].xyz) * uM, position.y + 0.5);');
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vRl;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n float fr = fwidth(vRl.x) * 7.0; if (vRl.y > 0.1 && vRl.y < 0.9 && (fr < 0.7 ? abs(fract(vRl.x * 7.0) - 0.5) > 0.17 : fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25))) > 0.3)) discard;');
+        };
+        const rg = new THREE.PlaneGeometry(1, 1),
+          rmM = tile(inst(rg, rm, rails, (o, [x, y, z, sx, sy,, ry]) => {
+            o.position.set(x, y, z);
+            o.rotation.set(0, ry, 0);
+            o.scale.set(sx, sy, 1);
+          }), TSZ * 0.6);
+        rmM.children.forEach(q => {
+          q.castShadow = false;
+          q.instanceColor = null;
+        });
+        fdG.add(rmM);
+      }
+      fdet.length = 0;
+      rails.length = 0;
+      yield 6;
+    }
     det.add(tile(quiet(inst(B(1, 1, 1), white(), dbox, (o, [x, y, z, sx, sy, sz, c, ry], col) => {
       o.position.set(x, y, z);
       o.rotation.set(0, ry || 0, 0);
@@ -6624,6 +7332,7 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
     });
     return {
       farL,
+      facG: fdG,
       hz: g.userData.hz,
       beamM,
       glowMat,
@@ -6661,6 +7370,38 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
       life
     };
   }
+
+  // PC: stesso momento della giornata, luce piu naturale (cielo meno viola, sole piu deciso).
+  const LIGHT_PC = {
+    tramonto: {
+      sky: '#bcc0ea',
+      gnd: '#5a4a58',
+      hi: 0.84,
+      sun: '#ffd0a4',
+      si: 1.0
+    },
+    giorno: {
+      sky: '#dbe6ff',
+      gnd: '#857c78',
+      hi: 0.62,
+      sun: '#fff0d8',
+      si: 0.98
+    },
+    alba: {
+      sky: '#ecc9da',
+      gnd: '#3a3450',
+      hi: 0.76,
+      sun: '#ffbfa2',
+      si: 0.98
+    },
+    notte: {
+      sky: '#5a62ac',
+      gnd: '#15131f',
+      hi: 0.52,
+      sun: '#a9bcff',
+      si: 0.46
+    }
+  };
   const LIGHT = {
     tramonto: {
       sky: '#c7b2ff',
@@ -6718,6 +7459,156 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
     return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2);
   };
   const DIR0 = () => new THREE.Vector3(1, 0.95, 1).normalize();
+
+  /* PC: resa finale. La scena si disegna fuori schermo con i bordi puliti, poi si aggiungono penombra tra gli edifici (dalla profondita), bagliore delle luci e colore.
+     Livelli: 2 pieno, 1 leggero, 0 spento (disegno diretto). Il motore scende da solo se il PC non sta al passo. */
+  class HqFx {
+    constructor(R) {
+      this.R = R;
+      this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      this.sc = new THREE.Scene();
+      this.sz = new THREE.Vector2();
+      this.w = this.h = this.lv = -1;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+      this.q = new THREE.Mesh(g);
+      this.q.frustumCulled = false;
+      this.sc.add(this.q);
+      const vs = 'varying vec2 vU; void main() { vU = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        M = (u, fs) => new THREE.ShaderMaterial({
+          uniforms: u,
+          vertexShader: vs,
+          fragmentShader: 'varying vec2 vU;\n' + fs,
+          depthTest: false,
+          depthWrite: false,
+          blending: THREE.NoBlending
+        });
+      const V = v => ({
+          value: v
+        }),
+        Z = 'uniform sampler2D tD; uniform vec4 uC; float zAt(vec2 u) { float d = texture2D(tD, u).x; return uC.x * uC.y / (uC.y - d * (uC.y - uC.x)); }\n';
+      this.uC = V(new THREE.Vector4(1, 500, 1, 1));
+      this.uP = V(new THREE.Vector2());
+      this.uR = V(0.1);
+      // Penombra: quanto cielo resta coperto attorno a ogni punto (spirale di 14 campioni, due scale).
+      this.ao = M({
+        tD: V(null),
+        uC: this.uC,
+        uP: this.uP,
+        uR: this.uR
+      }, Z + `uniform vec2 uP; uniform float uR;
+        vec3 pos(vec2 u) { u = (floor(u / uP) + 0.5) * uP; float z = zAt(u); return vec3((u * 2.0 - 1.0) * uC.zw * z, -z); }
+        void main() {
+          vec3 p = pos(vU + uP * 0.25); if (-p.z > uC.y * 0.98) { gl_FragColor = vec4(1.0); return; }
+          vec3 a = pos(vU + uP * 0.25 + vec2(uP.x, 0.0)) - p, b = p - pos(vU + uP * 0.25 - vec2(uP.x, 0.0)), c = pos(vU + uP * 0.25 + vec2(0.0, uP.y)) - p, d = p - pos(vU + uP * 0.25 - vec2(0.0, uP.y));
+          vec3 n = normalize(cross(abs(a.z) < abs(b.z) ? a : b, abs(c.z) < abs(d.z) ? c : d));
+          float ph = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832, o = 0.0; vec2 k = uR / (uC.zw * -p.z) * 0.5;
+          for (int i = 0; i < 14; i++) { float f = (float(i) + 0.5) / 14.0, an = ph + float(i) * 2.39996, r = f * f * 0.92 + 0.08; vec2 off = vec2(cos(an), sin(an)) * r * k; off = clamp(off, -0.12, 0.12);
+            vec3 v = pos(vU + off) - p; float l = length(v) + 1e-6; o += max(0.0, dot(n, v) / l - 0.08) * smoothstep(uR * 2.2, 0.0, l); }
+          gl_FragColor = vec4(vec3(clamp(1.0 - o / 14.0 * 2.5, 0.0, 1.0)), 1.0);
+        }`);
+      this.br = M({
+        tC: V(null),
+        uP: this.uP
+      }, 'uniform sampler2D tC; uniform vec2 uP; void main() { vec3 c = vec3(0.0); for (int i = -1; i < 2; i += 2) for (int j = -1; j < 2; j += 2) { vec3 q = texture2D(tC, vU + vec2(float(i), float(j)) * uP).rgb; float m = max(q.r, max(q.g, q.b)); c += q * smoothstep(0.82, 1.0, m); } gl_FragColor = vec4(c * 0.25, 1.0); }');
+      this.bl = M({
+        tC: V(null),
+        uD: V(new THREE.Vector2())
+      }, 'uniform sampler2D tC; uniform vec2 uD; void main() { vec3 c = texture2D(tC, vU).rgb * 0.2; float w = 0.2; for (int i = 1; i < 6; i++) { float k = exp(-float(i * i) * 0.09) * 0.2; c += (texture2D(tC, vU + uD * float(i)).rgb + texture2D(tC, vU - uD * float(i)).rgb) * k; w += 2.0 * k; } gl_FragColor = vec4(c / w, 1.0); }');
+      this.fn = M({
+        tC: V(null),
+        tD: V(null),
+        tA: V(null),
+        tB: V(null),
+        uC: this.uC,
+        uP: this.uP,
+        uN: V(0),
+        uAo: V(1)
+      }, Z + `uniform sampler2D tC; uniform sampler2D tA; uniform sampler2D tB; uniform vec2 uP; uniform float uN; uniform float uAo;
+        void main() {
+          vec4 s = texture2D(tC, vU); vec3 c = s.a > 0.001 ? s.rgb / s.a : vec3(0.0); float z = zAt(vU), a = 0.0, w = 0.0;
+          for (int i = -2; i < 2; i++) for (int j = -2; j < 2; j++) { vec2 u = vU + (vec2(float(i), float(j)) + 0.5) * uP * 2.0; float k = 1.0 / (1.0 + 60.0 * abs(zAt(u) - z) / z * 8.0); a += texture2D(tA, u).r * k; w += k; }
+          a = mix(1.0, a / w, uAo); float lum = dot(c, vec3(0.3, 0.59, 0.11)), sp = max(c.r, max(c.g, c.b));
+          a = mix(a, 1.0, smoothstep(0.86, 1.1, sp) * 0.7); c *= mix(vec3(0.3, 0.26, 0.38), vec3(1.0), a);
+          // colore: meno saturo, contrasto morbido, ombre appena fredde
+          lum = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(lum), c, mix(0.94, 1.04, uN)); vec3 t = clamp(c, 0.0, 1.0); c = mix(c, t * t * (3.0 - 2.0 * t), 0.2) * 1.05; float gd = max(0.0, c.g - max(c.r, c.b)); c += vec3(0.1, -0.24, 0.06) * gd; c += vec3(-0.012, 0.0, 0.016) * (1.0 - smoothstep(0.0, 0.4, lum));
+          c = c * s.a + texture2D(tB, vU).rgb * mix(0.3, 0.95, uN); c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+          gl_FragColor = vec4(c, max(s.a, min(1.0, dot(texture2D(tB, vU).rgb, vec3(0.4)) * uN)));
+        }`);
+    }
+    free() {
+      [this.rt, this.ra, this.r1, this.r2].forEach(t => {
+        if (t) {
+          if (t.depthTexture) t.depthTexture.dispose();
+          t.dispose();
+        }
+      });
+      this.rt = null;
+    }
+    size(w, h, lv, soft) {
+      if (w === this.w && h === this.h && lv === this.lv && soft === this.soft) return;
+      this.free();
+      this.w = w;
+      this.h = h;
+      this.lv = lv;
+      this.soft = soft;
+      const o = {
+          minFilter: THREE.LinearFilter,
+          magFilter: THREE.LinearFilter,
+          format: THREE.RGBAFormat,
+          stencilBuffer: false
+        },
+        T = (a, b) => new THREE.WebGLRenderTarget(Math.max(1, a | 0), Math.max(1, b | 0), Object.assign({
+          depthBuffer: false
+        }, o));
+      this.rt = soft ? new THREE.WebGLMultisampleRenderTarget(w, h, o) : new THREE.WebGLRenderTarget(w, h, o);
+      if (soft) this.rt.samples = lv > 1 ? 4 : 2;
+      this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
+      this.ra = T(w / 2, h / 2);
+      this.r1 = T(w / 4, h / 4);
+      this.r2 = T(w / 4, h / 4);
+    }
+    pass(m, t) {
+      this.q.material = m;
+      this.R.setRenderTarget(t);
+      this.R.render(this.sc, this.cam);
+    }
+    render(scene, cam, lv, soft, night, rad) {
+      const R = this.R,
+        z = R.getDrawingBufferSize(this.sz);
+      this.size(z.x, z.y, lv, soft);
+      R.setRenderTarget(this.rt);
+      R.clear();
+      R.render(scene, cam);
+      const su = R.shadowMap.needsUpdate;
+      R.shadowMap.needsUpdate = false;
+      const t = Math.tan(cam.fov * Math.PI / 360);
+      this.uC.value.set(cam.near, cam.far, t * cam.aspect, t);
+      this.uR.value = rad;
+      const dt = this.rt.depthTexture;
+      this.uP.value.set(1 / this.w, 1 / this.h);
+      this.ao.uniforms.tD.value = dt;
+      this.pass(this.ao, this.ra);
+      this.br.uniforms.tC.value = this.rt.texture;
+      this.pass(this.br, this.r1);
+      for (let k = 0; k < 2; k++) {
+        this.bl.uniforms.tC.value = this.r1.texture;
+        this.bl.uniforms.uD.value.set((1 + k) / this.r1.width, 0);
+        this.pass(this.bl, this.r2);
+        this.bl.uniforms.tC.value = this.r2.texture;
+        this.bl.uniforms.uD.value.set(0, (1 + k) / this.r1.height);
+        this.pass(this.bl, this.r1);
+      }
+      const u = this.fn.uniforms;
+      u.tC.value = this.rt.texture;
+      u.tD.value = dt;
+      u.tA.value = this.ra.texture;
+      u.tB.value = this.r1.texture;
+      u.uN.value = night;
+      this.pass(this.fn, null);
+      R.shadowMap.needsUpdate = su;
+    }
+  }
   class SotoEngine {
     constructor(root, cityEl, euroEl, opts) {
       this.root = root;
@@ -6766,6 +7657,8 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
       this.hemi = new THREE.HemisphereLight();
       this.sun = new THREE.DirectionalLight();
       this.lite = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+      this.hq = !this.lite && R.capabilities.isWebGL2 && !!THREE.WebGLMultisampleRenderTarget ? 2 : 0;
+      if (/[?&]hq=[012]/.test(location.search) && !this.lite) this.hq = Math.min(this.hq, +location.search.match(/[?&]hq=([012])/)[1]);
       this.sun.castShadow = true;
       const sm = this.lite ? 1024 : 4096;
       this.sun.shadow.mapSize.set(sm, sm);
@@ -6907,7 +7800,7 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
         h = this.cityEl.clientHeight;
       if (!w || !h) return;
       const px = Math.max(1, this.opts.pixel | 0);
-      this.renderer.setPixelRatio(px === 1 ? Math.min(1.5, devicePixelRatio) : 1 / px);
+      this.renderer.setPixelRatio(px === 1 ? Math.min(this.hq === 1 ? 1 : 1.5, devicePixelRatio) : 1 / px);
       this.renderer.domElement.style.imageRendering = px === 1 ? 'auto' : 'pixelated';
       this.renderer.setSize(w, h);
       this.camera.aspect = w / h;
@@ -6937,9 +7830,10 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
     }
     applyOpts() {
       const name = this.opts.light === 'auto' ? this.autoL || 'tramonto' : this.opts.light,
-        L = LIGHT[name] || LIGHT.tramonto;
+        L0 = LIGHT[name] || LIGHT.tramonto;
       this.lightName = LIGHT[name] ? name : 'tramonto';
       this.shDirty = 2;
+      const L = this.lite ? L0 : Object.assign({}, L0, LIGHT_PC[LIGHT[name] ? name : 'tramonto']);
       this.tg = {
         sky: new THREE.Color(L.sky),
         gnd: new THREE.Color(L.gnd),
@@ -6976,6 +7870,7 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
       if (this.city) {
         this.scene.remove(this.city.group);
         this.city.group.traverse(o => {
+          if (o.isInstancedMesh && o.dispose) o.dispose();
           if (o.geometry) o.geometry.dispose();
           if (o.material) {
             if (o.material.map) o.material.map.dispose();
@@ -7050,6 +7945,7 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
       this.lit = false;
       this.applyOpts();
       this.shDirty = 3;
+      this.fsK = null;
       c.group.scale.y = 0.01;
       this.grow = {
         t0: null
@@ -7221,6 +8117,13 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
           if (c.cars.mesh.visible && fdt) c.cars.tick(fdt);
         }
         if (c.detail) c.detail.visible = ppb > 4.2;
+        if (c.facG) {
+          const v = ppb > 13;
+          if (v !== c.facG.visible) {
+            c.facG.visible = v;
+            this.shDirty = Math.max(this.shDirty || 0, 1);
+          }
+        }
         if (c.wave && t - (this.wt2 || 0) > 150) {
           this.wt2 = t;
           const A = c.water.instanceColor.array,
@@ -7293,6 +8196,7 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
         const sP = this.sun.position,
           mv = !this.shP || this.shP.distanceToSquared(sP) > 0.0009;
         if (this.grow || mv) this.shDirty = Math.max(this.shDirty || 0, 1);
+        if (!this.lite && c.winU && !this.grow) this.fitShadow(cd, mv);
         if (this.shDirty > 0 && this.fN % (this.lite ? 10 : 3) === 0) {
           this.renderer.shadowMap.needsUpdate = true;
           (this.shP || (this.shP = sP.clone())).copy(sP);
@@ -7309,11 +8213,72 @@ ${coarse ? '//' : ''}          float fc = abs(dot(normalize(vTn), normalize(camP
             });
           }
         }
-        this.renderer.render(this.scene, this.camera);
+        if (this.hq && c.winU) {
+          this.watch(t);
+          (this.fx || (this.fx = new HqFx(this.renderer))).render(this.scene, this.camera, this.hq, (this.opts.pixel | 0) <= 1, cl01(SOTO_U.uNight.value), Math.max(26 * c.wpmU, cd * 0.012));
+        } else {
+          if (this.fx && this.fx.rt) {
+            this.fx.free();
+            this.fx.w = -1;
+            this.renderer.setRenderTarget(null);
+          }
+          this.renderer.render(this.scene, this.camera);
+        }
         this.placeMarkers(t);
       } else if (this.view === 'home') {
         this.placePins();
         this.animEuro(t);
+      }
+    }
+    // PC: da vicino la mappa delle ombre copre solo la zona inquadrata, quindi le ombre sono nitide; si ricalcola quando ci si sposta.
+    fitShadow(cd, mv) {
+      const S = this.sun.shadow,
+        sc = S.camera,
+        full = (this.city.half || 20) * 1.04,
+        T = this.controls.target,
+        want = Math.max(2.2, cd * 0.62 * Math.max(1, this.camera.aspect * 0.75));
+      let R = 2.2;
+      while (R < want) R *= 1.5;
+      if (R > full * 0.7) R = full;
+      const z = this.fsZ || (this.fsZ = new THREE.Vector3()),
+        x = this.fsX || (this.fsX = new THREE.Vector3()),
+        y = this.fsY || (this.fsY = new THREE.Vector3());
+      z.copy(this.sun.position).normalize();
+      x.set(z.z, 0, -z.x).normalize();
+      y.crossVectors(z, x);
+      const g = R / 5,
+        tx = R >= full ? 0 : Math.round(T.dot(x) / g) * g,
+        ty = R >= full ? 0 : Math.round(T.dot(y) / g) * g,
+        k = R.toFixed(3) + ':' + tx.toFixed(3) + ':' + ty.toFixed(3);
+      if (k === this.fsK && !mv) return;
+      if (k !== this.fsK) {
+        this.fsK = k;
+        sc.left = tx - R;
+        sc.right = tx + R;
+        sc.bottom = ty - R;
+        sc.top = ty + R;
+        sc.updateProjectionMatrix();
+        S.normalBias = 2 * R / S.mapSize.x * 1.6;
+        this.renderer.shadowMap.needsUpdate = true;
+      }
+    }
+    // PC: se per un paio di secondi i fotogrammi restano lenti, si scende di un livello; non si risale, cosi non lampeggia
+    watch(t) {
+      const d = t - (this.wT || t);
+      this.wT = t;
+      if (this.grow || this.fly || d <= 0 || d > 250 || document.hidden) {
+        this.wN = 0;
+        this.wS = 0;
+        return;
+      }
+      this.wS = (this.wS || 0) + d;
+      if ((this.wN = (this.wN || 0) + 1) < 50) return;
+      const m = this.wS / this.wN;
+      this.wN = 0;
+      this.wS = 0;
+      if (m > 45 && this.hq > 0) {
+        this.hq--;
+        this.resize();
       }
     }
     placeMarkers(t) {
