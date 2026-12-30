@@ -401,3 +401,11 @@ Aggiornata il 12 novembre 2026. Sito: https://alessioaversano91-gif.github.io/so
 ## Correzioni (30 dicembre) — online
 - [x] «Cerca qui» non copre più il suggerimento in basso: stanno nella stessa colonna e il pulsante sale se il testo va a capo
 - Presentazione: nessuna data. Quando Alessio la comunica si entra in modalità «pre-publish»: solo controlli e correzioni
+
+## Boccadasse su misura (30 dicembre): in prova, solo PC
+- [x] Caletta ridisegnata guardando una foto vera (usata solo come riferimento): spiaggia, banchina, terrazza, scogliera, fondale
+- [x] Case con le sagome vere e colori pastello, barche in secca, ombrelloni, bagnanti, verde a est
+- [x] Resto di Genova e versione telefono invariati
+- [ ] Ok di Alessio, poi online
+- [ ] In coda: Vieux Port di Marsiglia
+- [ ] In coda: Les Goudes, Marsiglia
